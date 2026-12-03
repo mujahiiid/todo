@@ -32,7 +32,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let selected: StateSnapshot | null = local;
       const supabase = createClient();
       if (supabase) {
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
+        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { user }, error: authError } = session
+          ? await supabase.auth.getUser()
+          : await supabase.auth.signInAnonymously();
         if (authError) console.error("[Ritual sync] Could not read the authenticated user", authError.message);
         if (user) {
           syncUserId.current = user.id;

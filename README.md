@@ -10,17 +10,19 @@ copy .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. When Supabase variables are blank, the app intentionally starts in local demo mode and persists changes in `localStorage`. This makes the complete interaction model reviewable without credentials. With Supabase configured, `/app` is protected and `/login` uses email/password authentication.
+Open `http://localhost:3000`. The app opens directly and uses a browser session for private personal data.
 
 ## Supabase setup
 
 1. Create a Supabase project.
 2. Run `supabase/migrations/202609210001_initial_schema.sql` in the SQL editor or with `supabase db push`.
-3. Copy the project URL and anon key into `.env.local`.
+3. Copy the project URL and publishable key from the same Supabase project into `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`.
 4. Add the service-role key only to the server/deployment environment. Never expose it with a `NEXT_PUBLIC_` prefix.
 5. Add `http://localhost:3000/auth/callback` and the production callback URL to the Supabase authentication redirect allowlist.
 
 The migration creates profiles, user settings, pages, blocks, tasks, task slots, completion logs, push subscriptions, notification logs, weekly archives, and a per-user offline-sync snapshot. RLS is enabled on every user-owned table. Direct ownership policies use `auth.uid()`; child tables verify ownership through their parent page/task. The snapshot lets the optimistic editor sync atomically while normalized task/history tables remain available for reporting and scheduled work.
+
+Enable Anonymous Sign-ins in Supabase Authentication for browser cloud sync. After changing `.env.local`, restart the development server.
 
 ## Environment variables
 
@@ -75,5 +77,13 @@ npm run build
 4. Add the production `/auth/callback` URL to Supabase.
 5. Deploy, verify PWA installation over HTTPS, then schedule the two protected cron routes.
 
-The app is designed around narrow client islands: Next.js handles routing, metadata, auth callback, PDFs, push subscriptions, and cron endpoints; the interactive editor uses a focused client provider for optimistic local interactions. Supabase RLS remains the production security boundary.
+The app opens directly and uses Supabase RLS as the cloud data security boundary.
 "# todo" 
+
+## Personal use without a login screen
+
+The app opens directly. Enable Anonymous Sign-ins in Supabase Authentication before using cloud sync. The browser creates and retains a private anonymous session; RLS restricts cloud data to that session. A different browser/device or cleared cookies creates a separate workspace, not access to the previous one. Local browser storage remains available when cloud authentication is unavailable. The public URL and publishable key must belong to the same project.
+
+## Weekly archive and habit streaks
+
+Habit streaks are computed separately per task from its scheduled days; every scheduled slot must be marked completed for that day to count. The previous streak stays visible during an unfinished due day. On Vercel, `vercel.json` archives the previous Saturday–Friday week each Saturday at 00:10 Cairo time. Set `CRON_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel for the scheduled archive endpoint to run.

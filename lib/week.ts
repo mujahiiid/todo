@@ -1,5 +1,5 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, subDays } from "date-fns";
-import type { Frequency, RoutineTask } from "@/lib/types";
+import type { CompletionLog, Frequency, RoutineTask } from "@/lib/types";
 
 export function getWeekRange(date: Date, weekStartsOn = 6) {
   const day = date.getDay();
@@ -37,6 +37,19 @@ export function isTaskDue(frequency: Frequency, date: Date) {
 
 export function pageTasks(blocks: { config: { task?: RoutineTask } }[]) {
   return blocks.flatMap((block) => (block.config.task ? [block.config.task] : []));
+}
+
+export function currentTaskStreak(task: RoutineTask, logs: CompletionLog[], today = new Date(), keepOpenToday = true) {
+  const completedDates = new Set(logs.filter((log) => log.taskId === task.id && log.status === "completed").map((log) => log.date));
+  let streak = 0;
+  let day = startOfDay(today);
+  if (keepOpenToday && dateKey(day) === dateKey(new Date()) && isTaskDue(task.frequency, day) && !task.slots.every((slot) => logs.some((log) => log.taskId === task.id && log.slotId === slot.id && log.date === dateKey(day) && log.status === "completed"))) day = subDays(day, 1);
+  for (let checked = 0; checked < 3660; checked += 1, day = subDays(day, 1)) {
+    if (!isTaskDue(task.frequency, day)) continue;
+    if (task.slots.length === 0 || !task.slots.every((slot) => completedDates.has(dateKey(day)) && logs.some((log) => log.taskId === task.id && log.slotId === slot.id && log.date === dateKey(day) && log.status === "completed"))) break;
+    streak += 1;
+  }
+  return streak;
 }
 
 export function formatWeekLabel(date: Date, weekStartsOn = 6) {
