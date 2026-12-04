@@ -40,13 +40,14 @@ export function pageTasks(blocks: { config: { task?: RoutineTask } }[]) {
 }
 
 export function currentTaskStreak(task: RoutineTask, logs: CompletionLog[], today = new Date(), keepOpenToday = true) {
-  const completedDates = new Set(logs.filter((log) => log.taskId === task.id && log.status === "completed").map((log) => log.date));
+  const slotIds = new Set(task.slots.map((slot) => slot.id));
+  const completedDates = new Set(logs.filter((log) => log.taskId === task.id && slotIds.has(log.slotId) && log.status === "completed").map((log) => log.date));
   let streak = 0;
   let day = startOfDay(today);
-  if (keepOpenToday && dateKey(day) === dateKey(new Date()) && isTaskDue(task.frequency, day) && !task.slots.every((slot) => logs.some((log) => log.taskId === task.id && log.slotId === slot.id && log.date === dateKey(day) && log.status === "completed"))) day = subDays(day, 1);
+  if (keepOpenToday && dateKey(day) === dateKey(new Date()) && isTaskDue(task.frequency, day) && !completedDates.has(dateKey(day))) day = subDays(day, 1);
   for (let checked = 0; checked < 3660; checked += 1, day = subDays(day, 1)) {
     if (!isTaskDue(task.frequency, day)) continue;
-    if (task.slots.length === 0 || !task.slots.every((slot) => completedDates.has(dateKey(day)) && logs.some((log) => log.taskId === task.id && log.slotId === slot.id && log.date === dateKey(day) && log.status === "completed"))) break;
+    if (task.slots.length === 0 || !completedDates.has(dateKey(day))) break;
     streak += 1;
   }
   return streak;
