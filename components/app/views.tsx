@@ -1,13 +1,15 @@
 "use client";
 
-import { format, subWeeks } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Bell, Check, Download, Globe2, Moon, Sparkles, TrendingUp, X } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusButton } from "@/components/app/status-button";
 import { useRoutine } from "@/components/app/app-provider";
+import { createClient } from "@/lib/supabase/client";
 import { dictionary } from "@/lib/i18n";
-import { currentTaskStreak, dateKey, formatWeekLabel, getWeekRange, isTaskDue, pageTasks, weekDays } from "@/lib/week";
+import { currentTaskStreak, dateKey, formatWeekLabel, isTaskDue, pageTasks, weekDays } from "@/lib/week";
 
 function vapidKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4); const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -29,7 +31,25 @@ export function StatisticsView() {
 
 export function HistoryView() {
   const { state } = useRoutine(); const t = dictionary(state.settings.locale);
-  return <main className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12"><h1 className="text-4xl font-semibold tracking-tight text-white">{t.history}</h1><p className="mt-3 text-zinc-600">Archived weeks stay available whenever you need them.</p><div className="mt-10 divide-y divide-white/[.07] border-y border-white/[.07]">{Array.from({ length: 5 }, (_, index) => { const date = subWeeks(new Date(), index + 1); const { start, end } = getWeekRange(date, state.settings.weekStartsOn); const score = [86, 72, 91, 78, 83][index]; return <div key={index} className="flex flex-wrap items-center gap-4 py-5"><div className="min-w-[180px] flex-1"><div className="text-sm font-medium text-zinc-200">{format(start, "d MMM")} – {format(end, "d MMM yyyy")}</div><div className="mt-1 text-xs text-zinc-600">{score}% completed</div></div><div className="h-1.5 w-28 overflow-hidden rounded-full bg-white/[.06]"><div className="h-full rounded-full bg-lime-300" style={{ width: `${score}%` }} /></div><a href={`/api/reports?week=${dateKey(start)}`} target="_blank" rel="noreferrer"><Button variant="ghost" size="sm"><Download className="size-4" />PDF</Button></a></div>; })}</div></main>;
+  const [archives, setArchives] = useState<{ week_start: string; week_end: string; completed: number; missed: number; pending: number; completion_rate: number; streaks: Record<string, { title: string; days: number }> }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(async () => {
+      const supabase = createClient();
+      if (!supabase) { if (active) { setError(true); setLoading(false); } return; }
+      const { data, error: loadError } = await supabase.from("weekly_archives").select("week_start,week_end,completed,missed,pending,completion_rate,streaks").order("week_start", { ascending: false }).limit(52);
+      if (!active) return;
+      if (loadError) setError(true);
+      else setArchives((data ?? []) as typeof archives);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  return <main className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12"><h1 className="text-4xl font-semibold tracking-tight text-white">{t.history}</h1><p className="mt-3 text-zinc-600">Archived weeks and saved habit streaks.</p>{loading ? <p className="mt-10 text-sm text-zinc-600">Loading saved weeks…</p> : error ? <p role="alert" className="mt-10 text-sm text-red-300">Could not load archived weeks. Refresh to try again.</p> : archives.length === 0 ? <p className="mt-10 rounded-2xl border border-dashed border-white/10 p-8 text-sm text-zinc-600">No weeks have been archived yet. Completed weeks are saved automatically.</p> : <div className="mt-10 divide-y divide-white/[.07] border-y border-white/[.07]">{archives.map((archive) => { const start = parseISO(archive.week_start); const end = parseISO(archive.week_end); const streaks = Object.values(archive.streaks ?? {}); return <section key={archive.week_start} className="py-5"><div className="flex flex-wrap items-center gap-4"><div className="min-w-[180px] flex-1"><div className="text-sm font-medium text-zinc-200">{format(start, "d MMM")} – {format(end, "d MMM yyyy")}</div><div className="mt-1 text-xs text-zinc-600">{archive.completion_rate}% completed · {archive.completed} done · {archive.missed} missed</div></div><div className="h-1.5 w-28 overflow-hidden rounded-full bg-white/[.06]"><div className="h-full rounded-full bg-lime-300" style={{ width: `${Math.max(0, Math.min(100, Number(archive.completion_rate)))}%` }} /></div><a href={`/api/reports?week=${archive.week_start}`} target="_blank" rel="noreferrer"><Button variant="ghost" size="sm"><Download className="size-4" />PDF</Button></a></div><div className="mt-4 flex flex-wrap gap-2">{streaks.length ? streaks.map((streak) => <span key={streak.title} className="rounded-full border border-white/[.07] px-3 py-1.5 text-xs text-zinc-400">{streak.title} · <strong className="text-white">{streak.days}d</strong></span>) : <span className="text-xs text-zinc-600">No habit streaks were recorded for this week.</span>}</div></section>; })}</div>}</main>;
 }
 
 export function SettingsView() {
