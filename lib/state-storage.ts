@@ -1,4 +1,4 @@
-import type { AppState } from "@/lib/types";
+import type { AppState, CompletionLog, RoutinePage } from "@/lib/types";
 
 export interface StateSnapshot {
   version: 2;
@@ -34,4 +34,28 @@ export function newestSnapshot(local: StateSnapshot | null, remote: StateSnapsho
   if (!local) return remote;
   if (!remote) return local;
   return Date.parse(remote.updatedAt) > Date.parse(local.updatedAt) ? remote : local;
+}
+
+export function mergeAppStates(source: AppState, account: AppState): AppState {
+  const pagesById = new Map<string, RoutinePage>(account.pages.map((page) => [page.id, page]));
+
+  for (const sourcePage of source.pages) {
+    const accountPage = pagesById.get(sourcePage.id);
+    if (!accountPage) {
+      pagesById.set(sourcePage.id, sourcePage);
+      continue;
+    }
+
+    const blocksById = new Map(accountPage.blocks.map((block) => [block.id, block]));
+    for (const block of sourcePage.blocks) blocksById.set(block.id, block);
+    const blocks = [...blocksById.values()].sort((a, b) => a.position - b.position);
+    pagesById.set(sourcePage.id, { ...accountPage, ...sourcePage, blocks: blocks.map((block, position) => ({ ...block, position })) });
+  }
+
+  const logsByKey = new Map<string, CompletionLog>();
+  for (const log of account.logs) logsByKey.set(`${log.taskId}:${log.date}:${log.slotId}`, log);
+  for (const log of source.logs) logsByKey.set(`${log.taskId}:${log.date}:${log.slotId}`, log);
+
+  const pages = [...pagesById.values()].sort((a, b) => a.position - b.position).map((page, position) => ({ ...page, position }));
+  return { ...account, ...source, pages, logs: [...logsByKey.values()], settings: { ...account.settings, ...source.settings } };
 }

@@ -6,7 +6,7 @@ import { demoState } from "@/lib/demo-data";
 import type { AppState, CompletionLog, RoutineBlock, RoutinePage, TaskStatus, UserSettings } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { createSnapshot, isAppState, newestSnapshot, parseStoredSnapshot, type StateSnapshot } from "@/lib/state-storage";
+import { createSnapshot, isAppState, mergeAppStates, newestSnapshot, parseStoredSnapshot, type StateSnapshot } from "@/lib/state-storage";
 
 type Context = {
   state: AppState; hydrated: boolean;
@@ -21,6 +21,7 @@ type Context = {
 
 const AppContext = createContext<Context | null>(null);
 const storageKey = "ritual-app-v1";
+const pendingAccountMergeKey = "ritual-pending-account-merge-v1";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(demoState);
@@ -29,6 +30,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const timer = window.setTimeout(async () => {
       const local = parseStoredSnapshot(localStorage.getItem(storageKey));
+      const pendingAccountMerge = parseStoredSnapshot(localStorage.getItem(pendingAccountMergeKey));
       let selected: StateSnapshot | null = local;
       const supabase = createClient();
       if (supabase) {
@@ -42,14 +44,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const { data, error } = await supabase.from("user_app_states").select("state,updated_at").eq("user_id", user.id).maybeSingle();
           if (error) console.error("[Ritual sync] Could not load cloud data", error.message);
           const remote = data && isAppState(data.state) ? createSnapshot(data.state, data.updated_at) : null;
-          selected = newestSnapshot(local, remote);
           if (!selected) {
             const emptyState: AppState = { ...demoState, pages: [], logs: [], settings: { ...demoState.settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } };
             selected = createSnapshot(emptyState);
           }
-          if (!remote || selected.updatedAt !== remote.updatedAt) {
+          if (pendingAccountMerge && !error) {
+            selected = createSnapshot(mergeAppStates(pendingAccountMerge.state, remote?.state ?? selected.state));
+          } else {
+            selected = newestSnapshot(local, remote) ?? selected;
+          }
+          if (!error && (pendingAccountMerge || !remote || selected.updatedAt !== remote.updatedAt)) {
             const { error: saveError } = await supabase.from("user_app_states").upsert({ user_id: user.id, state: selected.state, updated_at: selected.updatedAt });
             if (saveError) console.error("[Ritual sync] Could not reconcile cloud data", saveError.message);
+            else if (pendingAccountMerge) localStorage.removeItem(pendingAccountMergeKey);
           }
         }
       }

@@ -5,6 +5,10 @@ import Link from "next/link";
 import { ArrowLeft, Check, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { parseStoredSnapshot } from "@/lib/state-storage";
+
+const storageKey = "ritual-app-v1";
+const pendingAccountMergeKey = "ritual-pending-account-merge-v1";
 
 export function LoginForm({ initialError }: { initialError: string | null }) {
   const [email, setEmail] = useState("");
@@ -24,12 +28,47 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
       return;
     }
 
-    const { error: signInError } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-    });
+    const emailRedirectTo = `${window.location.origin}/auth/callback`;
+    const { data: { session } } = await supabase.auth.getSession();
+    let requestError: Error | null = null;
 
-    if (signInError) setError(signInError.message);
+    if (session?.user.is_anonymous) {
+      const { error: linkError } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo });
+      if (!linkError) {
+        setSentTo(email.trim());
+        setSending(false);
+        return;
+      }
+
+      if (/already|registered|exists/i.test(linkError.message)) {
+        const currentState = parseStoredSnapshot(localStorage.getItem(storageKey));
+        if (currentState) localStorage.setItem(pendingAccountMergeKey, JSON.stringify(currentState));
+        const { error: signInError } = await supabase.auth.signInWithOtp({
+          email: email.trim(),
+          options: { emailRedirectTo, shouldCreateUser: false },
+        });
+        if (signInError) {
+          localStorage.removeItem(pendingAccountMergeKey);
+          requestError = signInError;
+        } else {
+          setSentTo(email.trim());
+          setSending(false);
+          return;
+        }
+      } else {
+        requestError = /manual.*link|linking.*disabled|identity.*disabled/i.test(linkError.message)
+          ? new Error("Email linking is disabled in Supabase Auth. Enable manual identity linking to keep your existing habits on this account.")
+          : linkError;
+      }
+    } else {
+      const { error: signInError } = await supabase.auth.signInWithOtp({
+        email: email.trim(),
+        options: { emailRedirectTo },
+      });
+      requestError = signInError;
+    }
+
+    if (requestError) setError(requestError.message);
     else setSentTo(email.trim());
     setSending(false);
   }
