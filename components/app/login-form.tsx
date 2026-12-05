@@ -40,12 +40,14 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
         return;
       }
 
-      if (/already|registered|exists/i.test(linkError.message)) {
+      const emailAlreadyInUse = /already|registered|exists/i.test(linkError.message);
+      const linkingUnavailable = /manual.*link|linking.*disabled|identity.*disabled/i.test(linkError.message);
+      if (emailAlreadyInUse || linkingUnavailable) {
         const currentState = parseStoredSnapshot(localStorage.getItem(storageKey));
         if (currentState) localStorage.setItem(pendingAccountMergeKey, JSON.stringify(currentState));
         const { error: signInError } = await supabase.auth.signInWithOtp({
           email: email.trim(),
-          options: { emailRedirectTo, shouldCreateUser: false },
+          options: { emailRedirectTo, shouldCreateUser: !emailAlreadyInUse },
         });
         if (signInError) {
           localStorage.removeItem(pendingAccountMergeKey);
@@ -56,9 +58,7 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
           return;
         }
       } else {
-        requestError = /manual.*link|linking.*disabled|identity.*disabled/i.test(linkError.message)
-          ? new Error("Email linking is disabled in Supabase Auth. Enable manual identity linking to keep your existing habits on this account.")
-          : linkError;
+        requestError = linkError;
       }
     } else {
       const { error: signInError } = await supabase.auth.signInWithOtp({
