@@ -4,8 +4,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error } = await searchParams;
   const initialError = error === "not_configured"
     ? "Email sign-in is not configured yet."
-    : error
-      ? "That sign-in link could not be verified. Request a new link and open it on this device."
-      : null;
+    : error === "missing_code"
+      ? "This email link is missing its verification details. Request a new link."
+      : error === "link_failed"
+        ? "This link may be expired, already used, or opened in a different browser. Request a fresh link and open it in the same browser where you asked for it."
+        : null;
   return <LoginForm initialError={initialError} />;
 }
