@@ -10,6 +10,17 @@ import { parseStoredSnapshot } from "@/lib/state-storage";
 const storageKey = "ritual-app-v1";
 const pendingAccountMergeKey = "ritual-pending-account-merge-v1";
 
+function readableAuthError(error: Error) {
+  const details = `${error.name} ${error.message}`.toLowerCase();
+  if (details.includes("over_email_send_rate_limit") || details.includes("email rate limit")) {
+    return "Supabase’s built-in email sender is limited to 2 emails per hour for this whole project. Wait for the limit to reset, or configure custom SMTP.";
+  }
+  if (details.includes("email_address_not_authorized") || details.includes("email address not authorized")) {
+    return "Supabase’s built-in email sender only sends to project team members. Configure custom SMTP to send links to other addresses.";
+  }
+  return error.message;
+}
+
 export function LoginForm({ initialError }: { initialError: string | null }) {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
@@ -68,7 +79,7 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
       requestError = signInError;
     }
 
-    if (requestError) setError(requestError.message);
+    if (requestError) setError(readableAuthError(requestError));
     else setSentTo(email.trim());
     setSending(false);
   }
