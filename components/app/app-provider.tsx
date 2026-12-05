@@ -10,6 +10,7 @@ import { createSnapshot, isAppState, mergeAppStates, newestSnapshot, parseStored
 
 type Context = {
   state: AppState; hydrated: boolean;
+  syncInfo: { status: "checking" | "guest" | "connected" | "local" | "error"; email: string | null; message: string | null };
   addPage: (template: "blank" | "daily" | "habit", name: string) => string;
   updatePage: (id: string, patch: Partial<RoutinePage>) => void; deletePage: (id: string) => void; duplicatePage: (id: string) => void;
   reorderPages: (active: string, over: string) => void; addBlock: (pageId: string, block: RoutineBlock) => void;
@@ -26,6 +27,7 @@ const pendingAccountMergeKey = "ritual-pending-account-merge-v1";
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(demoState);
   const [hydrated, setHydrated] = useState(false);
+  const [syncInfo, setSyncInfo] = useState<Context["syncInfo"]>({ status: "checking", email: null, message: null });
   const syncUserId = useRef<string | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(async () => {
@@ -33,7 +35,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const pendingAccountMerge = parseStoredSnapshot(localStorage.getItem(pendingAccountMergeKey));
       let selected: StateSnapshot | null = local;
       const supabase = createClient();
-      if (supabase) {
+      if (!supabase) setSyncInfo({ status: "local", email: null, message: null });
+      if (supabase) try {
         const { data: { session } } = await supabase.auth.getSession();
         const { data: { user }, error: authError } = session
           ? await supabase.auth.getUser()
@@ -41,8 +44,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (authError) console.error("[Ritual sync] Could not read the authenticated user", authError.message);
         if (user) {
           syncUserId.current = user.id;
+          setSyncInfo({ status: user.is_anonymous ? "guest" : "connected", email: user.email ?? null, message: authError ? "Could not verify the account session." : null });
           const { data, error } = await supabase.from("user_app_states").select("state,updated_at").eq("user_id", user.id).maybeSingle();
-          if (error) console.error("[Ritual sync] Could not load cloud data", error.message);
+          if (error) {
+            console.error("[Ritual sync] Could not load cloud data", error.message);
+            setSyncInfo((current) => ({ ...current, status: "error", message: "Could not load your saved habits from the cloud." }));
+          }
           const remote = data && isAppState(data.state) ? createSnapshot(data.state, data.updated_at) : null;
           if (!selected) {
             const emptyState: AppState = { ...demoState, pages: [], logs: [], settings: { ...demoState.settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } };
@@ -55,10 +62,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
           if (!error && (pendingAccountMerge || !remote || selected.updatedAt !== remote.updatedAt)) {
             const { error: saveError } = await supabase.from("user_app_states").upsert({ user_id: user.id, state: selected.state, updated_at: selected.updatedAt });
-            if (saveError) console.error("[Ritual sync] Could not reconcile cloud data", saveError.message);
-            else if (pendingAccountMerge) localStorage.removeItem(pendingAccountMergeKey);
+            if (saveError) {
+              console.error("[Ritual sync] Could not reconcile cloud data", saveError.message);
+              setSyncInfo((current) => ({ ...current, status: "error", message: "Could not save merged habits to the cloud." }));
+            } else {
+              if (pendingAccountMerge) localStorage.removeItem(pendingAccountMergeKey);
+              setSyncInfo((current) => ({ ...current, message: null }));
+            }
           }
+        } else {
+          setSyncInfo({ status: "error", email: null, message: "Could not create or restore a sync session." });
         }
+      } catch (error) {
+        console.error("[Ritual sync] Could not initialize sync", error);
+        setSyncInfo({ status: "error", email: null, message: "Could not connect to cloud sync. Reload and try again." });
       }
       selected ??= createSnapshot(demoState);
       localStorage.setItem(storageKey, JSON.stringify(selected));
@@ -75,7 +92,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const supabase = createClient();
       if (!supabase) return;
       const { error } = await supabase.from("user_app_states").upsert({ user_id: syncUserId.current, state: snapshot.state, updated_at: snapshot.updatedAt });
-      if (error) console.error("[Ritual sync] Could not save cloud data", error.message);
+      if (error) {
+        console.error("[Ritual sync] Could not save cloud data", error.message);
+        setSyncInfo((current) => ({ ...current, status: "error", message: "Changes are saved on this device but could not sync to the cloud." }));
+      } else setSyncInfo((current) => ({ ...current, message: null }));
     }, 300);
     return () => window.clearTimeout(timer);
   }, [hydrated, state]);
@@ -96,7 +116,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reorderBlocks = useCallback((pageId: string, active: string, over: string) => setState((s) => ({ ...s, pages: s.pages.map((p) => { if (p.id !== pageId) return p; const oldIndex = p.blocks.findIndex((b) => b.id === active); const newIndex = p.blocks.findIndex((b) => b.id === over); return { ...p, blocks: arrayMove(p.blocks, oldIndex, newIndex).map((b, position) => ({ ...b, position })) }; }) })), []);
   const setStatus = useCallback((taskId: string, date: string, slotId: string, status: TaskStatus) => setState((s) => { const other = s.logs.filter((log) => !(log.taskId === taskId && log.date === date && log.slotId === slotId)); const log: CompletionLog = { taskId, date, slotId, status, completedAt: status === "completed" ? new Date().toISOString() : undefined }; return { ...s, logs: status === "pending" ? other : [...other, log] }; }), []);
   const updateSettings = useCallback((patch: Partial<UserSettings>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })), []);
-  const value = useMemo(() => ({ state, hydrated, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
+  const value = useMemo(() => ({ state, hydrated, syncInfo, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, syncInfo, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
