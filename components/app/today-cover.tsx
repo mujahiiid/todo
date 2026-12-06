@@ -67,29 +67,35 @@ export function TodayCover({ appearance, locale, date, habitCount, onEdit, previ
 
   return (
     <section className={cn(
-      "relative isolate flex w-full flex-col justify-end overflow-hidden bg-[#191b1f]",
+      "relative isolate flex w-full flex-col justify-end overflow-hidden bg-cover-surface",
       preview && "rounded-lg",
       preview === "desktop" ? "aspect-[2.2]" : preview === "mobile" ? "aspect-[1.25]" : "min-h-[max(20rem,48svh)] sm:min-h-[max(24rem,60svh)]",
     )}>
-      <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_top_right,#526141_0%,#222e28_45%,#161a19_75%)]" />
+      <div aria-hidden="true" className="absolute inset-0 -z-20" style={{
+        backgroundImage: "radial-gradient(ellipse at top right, var(--cover-halo), var(--cover-mid) 45%, var(--cover-surface) 83%)",
+      }} />
       {photo && (
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-cover saturate-[.86] brightness-[.92]" style={{
           backgroundImage: `url("${photo}")`,
           backgroundPosition: `${appearance.focusX}% ${appearance.focusY}%`,
         }} />
       )}
-      <div aria-hidden="true" className="absolute inset-0 -z-10" style={{
-        backgroundImage: `linear-gradient(to top, #191b1f 0%, rgba(25,27,31,${shade}) 28%, rgba(8,9,10,.06) 76%)`,
-      }} />
+      {photo && (
+        <div aria-hidden="true" className="absolute inset-0 -z-10" style={{
+          backgroundImage: preview
+            ? `linear-gradient(to top, #08090a, rgba(8,9,10,${shade}) 45%, transparent 90%)`
+            : `linear-gradient(to top, var(--cover-surface), #08090a 3rem, rgba(8,9,10,${shade}) max(7rem, 40%), rgba(8,9,10,.05) 86%)`,
+        }} />
+      )}
       {onEdit && (
-        <Button type="button" size="sm" variant="outline" onClick={onEdit} className="absolute end-3 top-3 bg-black/60 text-white backdrop-blur-sm">
+        <Button type="button" size="sm" variant="outline" onClick={onEdit} className={cn("absolute end-3 top-3 backdrop-blur-sm", photo && "border-white/25 bg-black/60 text-white hover:bg-black/75")}>
           <Pencil aria-hidden="true" className="size-3.5" />{ar ? "تعديل الغلاف" : "Edit cover"}
         </Button>
       )}
-      <div className={cn("min-w-0", preview ? "p-3" : "px-5 pb-6 pt-16 sm:px-10 sm:pb-8 lg:px-14")}>
-        {!preview && <p className="mb-1 text-sm font-medium text-zinc-200">{date}</p>}
-        <h2 className={cn("break-words font-semibold tracking-tight text-white", preview ? "text-sm" : "text-2xl sm:text-4xl")}>{welcome}</h2>
-        <p className={cn("mt-1 text-zinc-200", preview ? "text-xs" : "text-sm")}>{subtitle}</p>
+      <div className={cn("min-w-0", preview ? "p-3" : "px-5 pb-6 pt-16 sm:px-10 sm:pb-8 lg:px-14", photo && !preview && "pb-12 sm:pb-14")}>
+        {!preview && <p className={cn("mb-1 text-sm font-medium", photo ? "text-zinc-200" : "text-secondary")}>{date}</p>}
+        <h2 className={cn("break-words font-semibold tracking-tight", photo ? "text-white" : "text-foreground", preview ? "text-sm" : "text-2xl sm:text-4xl")}>{welcome}</h2>
+        <p className={cn("mt-1", photo ? "text-zinc-200" : "text-secondary", preview ? "text-xs" : "text-sm")}>{subtitle}</p>
       </div>
     </section>
   );
@@ -138,17 +144,17 @@ export function CoverEditor({ value, locale, habitCount, onClose, onSave }: {
           {ar ? "اسم العرض" : "Display name"}
           <input className="input" maxLength={40} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder={ar ? "اسمك" : "Your name"} />
         </label>
-        <label className="field-label cursor-pointer rounded-xl border border-dashed border-white/20 p-3">
-          <span className="flex items-center gap-2 text-sm text-white"><ImagePlus className="size-4" />{ar ? "اختار صورة للغلاف" : "Choose a cover photo"}</span>
+        <label className="field-label cursor-pointer rounded-xl border border-dashed border-ink/20 p-3">
+          <span className="flex items-center gap-2 text-sm text-foreground"><ImagePlus className="size-4" />{ar ? "اختار صورة للغلاف" : "Choose a cover photo"}</span>
           <span>{ar ? "الأفضل صورة أفقية 1600 × 900. الصور الطولية تنفع وهتتقص تلقائيًا. JPG أو PNG أو WebP، لحد 15 MB." : "Recommended: 1600 × 900 landscape. Portrait photos work and crop automatically. JPG, PNG or WebP, up to 15 MB."}</span>
-          <input type="file" accept={acceptedTypes.join(",")} disabled={busy} onChange={upload} className="text-xs file:me-2 file:rounded file:border-0 file:bg-white/10 file:px-2 file:py-1 file:text-zinc-100" />
+          <input type="file" accept={acceptedTypes.join(",")} disabled={busy} onChange={upload} className="text-xs file:me-2 file:rounded file:border-0 file:bg-ink/10 file:px-2 file:py-1 file:text-foreground" />
         </label>
-        {busy && <p role="status" className="text-sm text-zinc-300">{ar ? "جارٍ تجهيز الصورة…" : "Preparing photo…"}</p>}
-        {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+        {busy && <p role="status" className="text-sm text-secondary">{ar ? "جارٍ تجهيز الصورة…" : "Preparing photo…"}</p>}
+        {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
         <div className="grid grid-cols-2 items-end gap-3">
           {(["desktop", "mobile"] as const).map((mode) => (
             <div key={mode} className="min-w-0">
-              <p className="mb-1 text-xs text-zinc-400">{mode === "desktop" ? (ar ? "اللاب" : "Desktop") : (ar ? "الموبايل" : "Phone")}</p>
+              <p className="mb-1 text-xs text-muted">{mode === "desktop" ? (ar ? "اللاب" : "Desktop") : (ar ? "الموبايل" : "Phone")}</p>
               <TodayCover appearance={draft} locale={locale} date="" habitCount={habitCount} preview={mode} />
             </div>
           ))}

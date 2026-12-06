@@ -91,28 +91,28 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-[#0a0a0b] px-5 py-12 text-zinc-100">
+    <main className="grid min-h-dvh place-items-center bg-background px-5 py-12 text-foreground">
       <div className="w-full max-w-md">
-        <Link href="/app" className="mb-10 inline-flex items-center gap-2 text-sm text-zinc-500 hover:text-white">
+        <Link href="/app" className="mb-10 inline-flex items-center gap-2 text-sm text-subtle hover:text-foreground">
           <ArrowLeft className="size-4" /> Back to Ritual
         </Link>
-        <div className="rounded-3xl border border-white/[.08] bg-white/[.02] p-7 sm:p-9">
-          <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-lime-300/10 text-lime-300"><Mail className="size-5" /></div>
+        <div className="rounded-3xl border border-ink/[.08] bg-ink/[.02] p-7 sm:p-9">
+          <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-lime-300/10 text-accent-ink"><Mail className="size-5" /></div>
           {sentTo ? (
             <>
-              <div className="mb-4 grid size-10 place-items-center rounded-full bg-lime-300/10 text-lime-300"><Check className="size-5" /></div>
+              <div className="mb-4 grid size-10 place-items-center rounded-full bg-lime-300/10 text-accent-ink"><Check className="size-5" /></div>
               <h1 className="text-2xl font-semibold">Check your email</h1>
-              <p role="status" className="mt-3 text-sm leading-6 text-zinc-400">We sent a link to <span className="text-zinc-200">{sentTo}</span>. Open the newest link in the same browser where you requested it.</p>
-              <button type="button" onClick={() => setSentTo(null)} className="mt-6 text-sm text-lime-300 hover:text-lime-200">Back to email entry</button>
+              <p role="status" className="mt-3 text-sm leading-6 text-muted">We sent a link to <span className="text-secondary">{sentTo}</span>. Open the newest link in the same browser where you requested it.</p>
+              <button type="button" onClick={() => setSentTo(null)} className="mt-6 text-sm text-accent-ink hover:text-positive-ink">Back to email entry</button>
             </>
           ) : (
             <>
               <h1 className="text-2xl font-semibold">Sync across your devices</h1>
-              <p className="mt-3 text-sm leading-6 text-zinc-400">Enter the same email on your laptop and phone. We’ll email you a secure sign-in link. No password needed.</p>
+              <p className="mt-3 text-sm leading-6 text-muted">Enter the same email on your laptop and phone. We’ll email you a secure sign-in link. No password needed.</p>
               <form onSubmit={sendLink} className="mt-7 space-y-4">
-                <label htmlFor="email" className="block text-sm text-zinc-300">Email address</label>
-                <input id="email" name="email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="min-h-12 w-full rounded-xl border border-white/10 bg-black/20 px-4 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-lime-300/60" />
-                {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+                <label htmlFor="email" className="block text-sm text-secondary">Email address</label>
+                <input id="email" name="email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="min-h-12 w-full rounded-xl border border-ink/10 bg-ink/5 px-4 text-sm text-foreground outline-none placeholder:text-subtle focus:border-lime-300/60" />
+                {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
                 <Button type="submit" className="w-full" disabled={sending}>{sending ? "Sending link…" : "Email me a sign-in link"}</Button>
               </form>
             </>

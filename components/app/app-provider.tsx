@@ -25,7 +25,7 @@ type Context = {
 
 const AppContext = createContext<Context | null>(null);
 const pausedSyncKey = "ritual-paused-sync-v1";
-const emptyState: AppState = { pages: [], logs: [], settings: demoState.settings };
+const emptyState: AppState = { pages: [], logs: [], settings: { ...demoState.settings, theme: "system" } };
 
 function newLocalState(): AppState {
   return {

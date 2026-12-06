@@ -22,10 +22,10 @@ function PageItem({ id, name, icon, active, actionsLabel, dragLabel, onSelect, o
 }) {
   const { attributes, listeners, setActivatorNodeRef, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   const Icon = icons[icon as keyof typeof icons] ?? NotebookTabs;
-  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group relative flex items-center rounded-xl", active && "bg-white/[.08]", isDragging && "z-10 bg-zinc-800 shadow-lg")}>
-    <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={dragLabel} title={dragLabel} className="flex min-h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-zinc-500 hover:text-zinc-200 active:cursor-grabbing"><GripVertical className="size-4" /></button>
-    <button type="button" onClick={onSelect} onContextMenu={onActions} aria-current={active ? "page" : undefined} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 px-2 text-start text-sm text-zinc-400 transition hover:text-white"><Icon className="size-4 shrink-0" /><span className="truncate">{name}</span></button>
-    <button type="button" aria-label={actionsLabel} title={actionsLabel} onClick={onActions} onContextMenu={onActions} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-white/10 hover:text-white focus-visible:text-white"><Ellipsis className="size-4" /></button>
+  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group relative flex items-center rounded-xl", active && "bg-ink/[.08]", isDragging && "z-10 bg-hover-surface shadow-lg")}>
+    <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={dragLabel} title={dragLabel} className="flex min-h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-subtle hover:text-secondary active:cursor-grabbing"><GripVertical className="size-4" /></button>
+    <button type="button" onClick={onSelect} onContextMenu={onActions} aria-current={active ? "page" : undefined} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 px-2 text-start text-sm text-muted transition hover:text-foreground"><Icon className="size-4 shrink-0" /><span className="truncate">{name}</span></button>
+    <button type="button" aria-label={actionsLabel} title={actionsLabel} onClick={onActions} onContextMenu={onActions} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-subtle hover:bg-ink/10 hover:text-foreground focus-visible:text-foreground"><Ellipsis className="size-4" /></button>
   </div>;
 }
 
@@ -87,14 +87,14 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
   const rename = ar ? "تغيير الاسم" : "Rename";
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderPages(String(active.id), String(over.id)); };
   const navigate = (next: string, pageId?: string) => { onNavigate(next, pageId); setOpen(false); };
-  const nav = <aside className="flex h-full w-full flex-col border-e border-white/[.07] bg-[#0d0d0e] px-3 pb-4 pt-5">
-    <div className="mb-6 flex items-center gap-3 px-2"><div className="grid size-9 place-items-center rounded-xl bg-lime-300 text-zinc-950"><Clock3 className="size-5" /></div><div><div className="font-semibold tracking-tight text-white">Ritual</div><div className="text-[11px] text-zinc-600">Make time yours.</div></div><Button className="ms-auto" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label={ar ? "قفل القائمة" : "Close menu"}><X className="size-5" /></Button></div>
+  const nav = <aside className="flex h-full w-full flex-col border-e border-ink/[.07] bg-surface px-3 pb-4 pt-5">
+    <div className="mb-6 flex items-center gap-3 px-2"><div className="grid size-9 place-items-center rounded-xl bg-lime-300 text-zinc-950"><Clock3 className="size-5" /></div><div><div className="font-semibold tracking-tight text-foreground">Ritual</div><div className="text-[11px] text-subtle">Make time yours.</div></div><Button className="ms-auto" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label={ar ? "قفل القائمة" : "Close menu"}><X className="size-5" /></Button></div>
     <nav className="space-y-1">
-      <button onClick={() => navigate("today")} className={cn("nav-item", view === "today" && "nav-active")}><CalendarDays className="size-4" />{t.today}<span className="ms-auto rounded-full bg-lime-300/10 px-2 py-0.5 text-[10px] text-lime-300">3</span></button>
+      <button onClick={() => navigate("today")} className={cn("nav-item", view === "today" && "nav-active")}><CalendarDays className="size-4" />{t.today}<span className="ms-auto rounded-full bg-lime-300/10 px-2 py-0.5 text-[10px] text-accent-ink">3</span></button>
       <button onClick={() => navigate("stats")} className={cn("nav-item", view === "stats" && "nav-active")}><BarChart3 className="size-4" />{t.statistics}</button>
       <button onClick={() => navigate("history")} className={cn("nav-item", view === "history" && "nav-active")}><History className="size-4" />{t.history}</button>
     </nav>
-    <div className="mt-7 flex items-center justify-between px-2"><span className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-600">{t.pages}</span><Button size="icon" variant="ghost" className="size-8" onClick={() => { setOpen(false); onNewPage(); }} aria-label={t.newPage}><Plus className="size-4" /></Button></div>
+    <div className="mt-7 flex items-center justify-between px-2"><span className="text-[11px] font-semibold uppercase tracking-[.16em] text-subtle">{t.pages}</span><Button size="icon" variant="ghost" className="size-8" onClick={() => { setOpen(false); onNewPage(); }} aria-label={t.newPage}><Plus className="size-4" /></Button></div>
     <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
         <SortableContext items={state.pages.map((p) => p.id)} strategy={verticalListSortingStrategy}>
@@ -109,10 +109,10 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
       </DndContext>
     </div>
     <button onClick={() => navigate("settings")} className={cn("nav-item mt-3", view === "settings" && "nav-active")}><Settings className="size-4" />{t.settings}</button>
-    <div className="mt-3 flex items-center gap-3 border-t border-white/[.06] px-2 pt-4"><div className="grid size-9 place-items-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-300">Y</div><div className="min-w-0"><div className="truncate text-sm text-zinc-300">Your space</div><div className="truncate text-[11px] text-zinc-600">Local demo · sync ready</div></div></div>
+    <div className="mt-3 flex items-center gap-3 border-t border-ink/[.06] px-2 pt-4"><div className="grid size-9 place-items-center rounded-full bg-hover-surface text-xs font-semibold text-secondary">Y</div><div className="min-w-0"><div className="truncate text-sm text-secondary">Your space</div><div className="truncate text-[11px] text-subtle">Local demo · sync ready</div></div></div>
   </aside>;
   return <>
-    <button ref={navigationTrigger} type="button" className="fixed start-3 top-3 z-30 grid size-10 place-items-center rounded-xl border border-white/15 bg-zinc-900/85 text-white shadow-md backdrop-blur-sm hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-lime-300" onClick={() => setOpen(true)} aria-label={ar ? "فتح القائمة" : "Open menu"} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? "ritual-navigation" : undefined}><Menu className="size-5" /></button>
+    <button ref={navigationTrigger} type="button" className="fixed start-3 top-3 z-30 grid size-10 place-items-center rounded-xl border border-ink/15 bg-raised/85 text-foreground shadow-md backdrop-blur-sm hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-lime-300" onClick={() => setOpen(true)} aria-label={ar ? "فتح القائمة" : "Open menu"} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? "ritual-navigation" : undefined}><Menu className="size-5" /></button>
     {open && (
       <div className="fixed inset-0 z-40 bg-black/65" onPointerDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
         <div id="ritual-navigation" ref={drawerRef} role="dialog" aria-modal="true" aria-label={ar ? "قائمة التنقل" : "Navigation"} className="h-full w-[86%] max-w-[300px] shadow-xl"
@@ -137,12 +137,12 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
     )}
     {menu && createPortal(
       <div className="fixed inset-0 z-50" onPointerDown={(event) => { if (event.target === event.currentTarget) closeMenu(); }} onContextMenu={(event) => { event.preventDefault(); if (event.target === event.currentTarget) closeMenu(); }}>
-        <div ref={menuRef} role="group" aria-label={ar ? "خيارات الصفحة" : "Page options"} style={{ left: menu.left, top: menu.top }} className="fixed grid w-44 gap-0.5 rounded-xl border border-white/10 bg-zinc-900 p-1.5 shadow-xl"
+        <div ref={menuRef} role="group" aria-label={ar ? "خيارات الصفحة" : "Page options"} style={{ left: menu.left, top: menu.top }} className="fixed grid w-44 gap-0.5 rounded-xl border border-ink/10 bg-raised p-1.5 shadow-xl"
           onKeyDown={(event) => { if (event.key === "Escape") closeMenu(); }}
           onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(null); }}>
           <Button variant="ghost" className="justify-start" onClick={() => openDialog(menu.page, "rename")}><Pencil className="size-4" />{rename}</Button>
           <Button variant="ghost" className="justify-start" onClick={() => { duplicatePage(menu.page.id); closeMenu(); }}><Copy className="size-4" />{t.duplicate}</Button>
-          <Button variant="ghost" className="justify-start text-red-300" onClick={() => openDialog(menu.page, "delete")}><Trash2 className="size-4" />{t.delete}</Button>
+          <Button variant="ghost" className="justify-start text-danger-ink" onClick={() => openDialog(menu.page, "delete")}><Trash2 className="size-4" />{t.delete}</Button>
         </div>
       </div>, document.body)}
     {dialog && createPortal(
@@ -164,7 +164,7 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
               <input className="input" required autoFocus value={name} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setName(event.target.value)} />
             </label>
           ) : (
-            <p className="break-words text-sm text-zinc-300">{ar ? `هل تريد حذف صفحة «${dialog.page.name}»؟` : `Delete “${dialog.page.name}”? This cannot be undone.`}</p>
+            <p className="break-words text-sm text-secondary">{ar ? `هل تريد حذف صفحة «${dialog.page.name}»؟` : `Delete “${dialog.page.name}”? This cannot be undone.`}</p>
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" autoFocus={dialog.action === "delete"} onClick={closeDialog}>{ar ? "إلغاء" : "Cancel"}</Button>
