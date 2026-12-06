@@ -5,7 +5,7 @@ import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } f
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -174,7 +174,7 @@ export function PageView({ page }: { page: RoutinePage }) {
   const tasks = pageTasks(page.blocks); const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderBlocks(page.id, String(active.id), String(over.id)); };
   const addText = (type: "text" | "section" | "divider" | "spacer") => { const created = new Date().toISOString(); addBlock(page.id, { id: uid("block"), pageId: page.id, type, position: page.blocks.length, config: type === "section" ? { text: "New section" } : type === "text" ? { text: "Write a note…" } : {}, createdAt: created, updatedAt: created }); };
   return <div className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
-    <header className="mb-9"><div className="mb-4 flex items-start gap-3"><div className="min-w-0 flex-1">{editing ? <input autoFocus className="w-full bg-transparent text-4xl font-semibold tracking-[-.035em] text-foreground outline-none sm:text-5xl" value={page.name} onChange={(e) => updatePage(page.id, { name: e.target.value })} onBlur={() => setEditing(false)} /> : <h1 className="text-4xl font-semibold tracking-[-.035em] text-foreground sm:text-5xl">{page.name}</h1>}<div className="mt-3 text-sm text-subtle">{formatWeekLabel(new Date())}</div></div><Button variant="ghost" size="icon" onClick={() => setEditing(true)} aria-label="Rename page"><Pencil className="size-4" /></Button><a href={`/api/reports?scope=page&pageId=${page.id}`} target="_blank" rel="noreferrer"><Button variant="outline" size="icon" aria-label="Download report"><Download className="size-4" /></Button></a><Button variant="ghost" size="icon" aria-label="More options"><MoreHorizontal className="size-5" /></Button></div>
+    <header className="mb-9"><div className="mb-4 flex items-start gap-3"><div className="min-w-0 flex-1">{editing ? <input autoFocus className="w-full bg-transparent text-4xl font-semibold tracking-[-.035em] text-foreground outline-none sm:text-5xl" value={page.name} onChange={(e) => updatePage(page.id, { name: e.target.value })} onBlur={() => setEditing(false)} /> : <h1 className="text-4xl font-semibold tracking-[-.035em] text-foreground sm:text-5xl">{page.name}</h1>}<div className="mt-3 text-sm text-subtle">{formatWeekLabel(new Date())}</div></div><Button variant="ghost" size="icon" onClick={() => setEditing(true)} aria-label="Rename page"><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" aria-label="More options"><MoreHorizontal className="size-5" /></Button></div>
       <textarea value={page.description ?? ""} onChange={(event) => updatePage(page.id, { description: event.target.value })} placeholder="Add a description…" className="min-h-16 w-full resize-none bg-transparent text-[15px] leading-7 text-subtle outline-none placeholder:text-quiet" />
     </header>
     <div className="space-y-2">
@@ -213,7 +213,7 @@ export function PageView({ page }: { page: RoutinePage }) {
         </SortableContext>
       </DndContext>
     </div>
-    <div className="my-7 h-px bg-ink/[.07]" /><WeekTracker tasks={tasks} />
+    <div className="my-7 h-px bg-ink/[.07]" /><WeekTracker tasks={tasks} pageId={page.id} />
     <div className="mt-8 flex flex-wrap gap-2"><Button onClick={() => setTaskOpen(true)}><Plus className="size-4" />Add task</Button><Button variant="outline" onClick={() => addText("section")}>Section</Button><Button variant="outline" onClick={() => addText("text")}>Text</Button><Button variant="outline" onClick={() => addText("divider")}>Divider</Button></div>
     {taskOpen && <TaskModal page={page} block={taskToEdit} onClose={() => { setTaskOpen(false); setTaskToEdit(undefined); }} />}
   </div>;

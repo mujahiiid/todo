@@ -1,7 +1,7 @@
 "use client";
 
 import { addWeeks, format, isToday, subWeeks } from "date-fns";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download } from "lucide-react";
 import { useState } from "react";
 import type { RoutineTask } from "@/lib/types";
 import { dateKey, formatWeekLabel, getWeekRange, isTaskDue, weekDays } from "@/lib/week";
@@ -10,8 +10,8 @@ import { StatusButton } from "@/components/app/status-button";
 import { HabitProgressCard, useHabitStatus } from "@/components/app/habit-progress";
 import { cn } from "@/lib/utils";
 
-export function WeekTracker({ tasks }: { tasks: RoutineTask[] }) {
-  const { state } = useRoutine();
+export function WeekTracker({ tasks, pageId }: { tasks: RoutineTask[]; pageId: string }) {
+  const { state, demo } = useRoutine();
   const setHabitStatus = useHabitStatus();
   const [anchor, setAnchor] = useState(() => new Date());
   const { start, end } = getWeekRange(anchor, state.settings.weekStartsOn);
@@ -23,6 +23,7 @@ export function WeekTracker({ tasks }: { tasks: RoutineTask[] }) {
   const weekEnd = dateKey(end);
   const progressLogs = currentWeek ? state.logs : state.logs.filter((log) => log.date <= weekEnd);
   const ar = state.settings.locale === "ar";
+  const reportParams = new URLSearchParams({ scope: "page", pageId, week: weekStart });
   return <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-lg font-semibold text-foreground">{ar ? "متابعة الأسبوع" : "Weekly tracker"}</h2>
@@ -30,6 +31,9 @@ export function WeekTracker({ tasks }: { tasks: RoutineTask[] }) {
         <button type="button" onClick={() => setAnchor(subWeeks(anchor, 1))} className="rounded-lg p-2 text-muted hover:bg-ink/[.06]" aria-label={ar ? "الأسبوع السابق" : "Previous week"}><ArrowLeft className="size-4 rtl:rotate-180" /></button>
         <span className="min-w-32 text-center text-xs text-subtle">{formatWeekLabel(anchor, state.settings.weekStartsOn)}{currentWeek ? (ar ? " · الحالي" : " · Current") : ""}</span>
         <button type="button" onClick={() => setAnchor(addWeeks(anchor, 1))} disabled={currentWeek} className="rounded-lg p-2 text-muted hover:bg-ink/[.06] disabled:opacity-30" aria-label={ar ? "الأسبوع التالي" : "Next week"}><ArrowRight className="size-4 rtl:rotate-180" /></button>
+        {!demo && <a href={`/api/reports?${reportParams}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-ink/10 px-2.5 text-xs font-medium text-secondary hover:bg-ink/5" aria-label={ar ? "تحميل تقرير الأسبوع كملف PDF" : "Download this week as PDF"}>
+          <Download aria-hidden="true" className="size-3.5" />PDF
+        </a>}
       </div>
     </div>
     {tasks.length > 0 && (
