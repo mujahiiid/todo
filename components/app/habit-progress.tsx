@@ -1,12 +1,13 @@
 "use client";
 
-import { Award, Flame } from "lucide-react";
+import { Award, Flame, Target } from "lucide-react";
+import { parseISO } from "date-fns";
 import { toast } from "sonner";
 import { useRoutine } from "@/components/app/app-provider";
-import { getHabitProgress, XP_PER_COMPLETED_DAY, type HabitBadgeId } from "@/lib/gamification";
+import { getHabitProgress, getWeeklyGoalProgress, XP_PER_COMPLETED_DAY, type HabitBadgeId } from "@/lib/gamification";
 import { dictionary } from "@/lib/i18n";
 import type { CompletionLog, Locale, RoutineTask, TaskStatus } from "@/lib/types";
-import { currentTaskStreak } from "@/lib/week";
+import { currentTaskStreak, dateKey, getWeekRange } from "@/lib/week";
 
 function badgeLabels(locale: Locale): Record<HabitBadgeId, string> {
   const t = dictionary(locale);
@@ -30,7 +31,8 @@ export function useHabitStatus() {
     if (alreadyCompleted || !slotIds.has(slotId)) return;
 
     const before = getHabitProgress(task, state.logs);
-    const after = getHabitProgress(task, [...state.logs, { taskId: task.id, date, slotId, status }]);
+    const updatedLogs = [...state.logs, { taskId: task.id, date, slotId, status }];
+    const after = getHabitProgress(task, updatedLogs);
     const ar = state.settings.locale === "ar";
     const labels = badgeLabels(state.settings.locale);
     const milestones = after.badges.flatMap((badge, i) =>
@@ -41,6 +43,12 @@ export function useHabitStatus() {
     if (after.level > before.level) {
       milestones.push(ar ? `وصلت للمستوى ${after.level}` : `Reached level ${after.level}`);
     }
+    const { start, end } = getWeekRange(parseISO(date), state.settings.weekStartsOn);
+    const goalBefore = getWeeklyGoalProgress(task, state.logs, dateKey(start), dateKey(end));
+    const goalAfter = getWeeklyGoalProgress(task, updatedLogs, dateKey(start), dateKey(end));
+    if (goalBefore && goalAfter && goalBefore.completedDays < goalBefore.target && goalAfter.completedDays >= goalAfter.target) {
+      milestones.push(ar ? "حققت الهدف الأسبوعي" : "Weekly goal reached");
+    }
     toast.success(`+${after.totalXp - before.totalXp} XP · ${task.title}`, {
       id: `habit-xp:${task.id}:${date}`,
       description: milestones.length ? milestones.join(" · ") : undefined,
@@ -48,8 +56,9 @@ export function useHabitStatus() {
   };
 }
 
-export function HabitProgressCard({ task, logs, locale, asOf, current }: {
+export function HabitProgressCard({ task, logs, locale, asOf, current, weekStart, weekEnd }: {
   task: RoutineTask; logs: CompletionLog[]; locale: Locale; asOf: Date; current: boolean;
+  weekStart: string; weekEnd: string;
 }) {
   const stats = getHabitProgress(task, logs);
   const streak = currentTaskStreak(task, logs, asOf, current);
@@ -59,6 +68,8 @@ export function HabitProgressCard({ task, logs, locale, asOf, current }: {
   const labels = badgeLabels(locale);
   const ar = locale === "ar";
   const t = dictionary(locale);
+  const goal = getWeeklyGoalProgress(task, logs, weekStart, weekEnd);
+  const goalReached = goal !== null && goal.completedDays >= goal.target;
 
   return (
     <article className="rounded-2xl border border-ink/10 bg-surface p-4">
@@ -84,6 +95,21 @@ export function HabitProgressCard({ task, logs, locale, asOf, current }: {
           ? <span>{ar ? "الشارة الجاية" : "Next badge"} · <strong className="text-secondary">{labels[nextBadge.id]}</strong> · <bdi>{badgeProgress}/{nextBadge.threshold}</bdi></span>
           : <span>{ar ? "فتحت كل الشارات" : "All badges unlocked"}</span>}
       </div>
+      {goal && (
+        <div className="mt-3 border-t border-ink/10 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+            <span className="inline-flex items-center gap-2 font-medium text-secondary">
+              <Target aria-hidden="true" className="size-4 text-accent-ink" />{ar ? "الهدف الأسبوعي" : "Weekly goal"}
+            </span>
+            <bdi className={goalReached ? "text-positive-ink" : "text-muted"}>{goal.completedDays}/{goal.target}</bdi>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink/10" role="progressbar"
+            aria-label={ar ? "الهدف الأسبوعي" : "Weekly goal"} aria-valuemin={0} aria-valuemax={goal.target} aria-valuenow={Math.min(goal.completedDays, goal.target)}>
+            <div className="h-full rounded-full bg-lime-300 motion-safe:transition-[width]" style={{ width: `${Math.min(100, 100 * goal.completedDays / goal.target)}%` }} />
+          </div>
+          {goalReached && <p className="mt-1.5 text-xs text-positive-ink">{ar ? "تم تحقيق الهدف" : "Goal reached"}</p>}
+        </div>
+      )}
     </article>
   );
 }

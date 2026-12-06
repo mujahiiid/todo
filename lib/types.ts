@@ -21,6 +21,7 @@ export interface RoutineTask {
   description?: string;
   frequency: Frequency;
   slots: TaskSlot[];
+  weeklyGoals?: { fromWeek: string; days: number | null }[];
 }
 
 export type BlockType = "heading" | "text" | "divider" | "spacer" | "task" | "section";

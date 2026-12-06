@@ -19,7 +19,9 @@ export function WeekTracker({ tasks }: { tasks: RoutineTask[] }) {
   const currentStart = getWeekRange(now, state.settings.weekStartsOn).start;
   const currentWeek = dateKey(start) === dateKey(currentStart);
   const asOf = currentWeek ? now : end;
-  const progressLogs = currentWeek ? state.logs : state.logs.filter((log) => log.date <= dateKey(end));
+  const weekStart = dateKey(start);
+  const weekEnd = dateKey(end);
+  const progressLogs = currentWeek ? state.logs : state.logs.filter((log) => log.date <= weekEnd);
   const ar = state.settings.locale === "ar";
   return <>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -32,7 +34,7 @@ export function WeekTracker({ tasks }: { tasks: RoutineTask[] }) {
     </div>
     {tasks.length > 0 && (
       <div className="mb-6 grid gap-3 sm:grid-cols-2">
-        {tasks.map((task) => <HabitProgressCard key={task.id} task={task} logs={progressLogs} locale={state.settings.locale} asOf={asOf} current={currentWeek} />)}
+        {tasks.map((task) => <HabitProgressCard key={task.id} task={task} logs={progressLogs} locale={state.settings.locale} asOf={asOf} current={currentWeek} weekStart={weekStart} weekEnd={weekEnd} />)}
       </div>
     )}
     <div className="divide-y divide-ink/[.06]">{weekDays(anchor, state.settings.weekStartsOn).map((day) => {

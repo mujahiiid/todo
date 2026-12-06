@@ -13,13 +13,15 @@ import { Modal } from "@/components/ui/modal";
 import { useRoutine } from "@/components/app/app-provider";
 import { WeekTracker } from "@/components/app/week-tracker";
 import type { Frequency, RoutineBlock, RoutinePage } from "@/lib/types";
-import { formatWeekLabel, pageTasks } from "@/lib/week";
+import { dateKey, formatWeekLabel, getWeekRange, pageTasks } from "@/lib/week";
+import { getWeeklyGoalTarget, maxWeeklyGoal } from "@/lib/gamification";
 import { cn, uid } from "@/lib/utils";
 
 const taskSchema = z.object({
   title: z.string().trim().min(1, "Add a title"), description: z.string().optional(),
   frequency: z.enum(["daily", "weekdays", "weekly", "once", "interval"]),
   weekdays: z.array(z.boolean()).length(7),
+  weeklyGoal: z.number().int().min(0).max(7),
   slots: z.array(z.object({ slotId: z.string().optional(), label: z.string(), time: z.string().min(1), reminder: z.boolean() })).min(1),
 }).refine(({ frequency, weekdays }) => {
   const selected = weekdays.filter(Boolean).length;
@@ -58,12 +60,16 @@ function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: Routin
   const { addBlock, updateBlock, state } = useRoutine();
   const task = block?.config.task;
   const originalFrequency = task?.frequency;
+  const weekStart = dateKey(getWeekRange(new Date(), state.settings.weekStartsOn).start);
+  const currentGoal = getWeeklyGoalTarget(task, weekStart);
+  const ar = state.settings.locale === "ar";
   const { register, control, setValue, handleSubmit, formState: { errors } } = useForm<TaskForm>({
     resolver: zodResolver(taskSchema),
     defaultValues: {
       title: task?.title ?? "",
       description: task?.description ?? "",
       frequency: originalFrequency?.kind ?? "daily",
+      weeklyGoal: currentGoal ?? 0,
       weekdays: weekdayNames.map((_, day) => {
         if (originalFrequency?.kind === "weekdays") return originalFrequency.days.includes(day);
         if (originalFrequency?.kind === "weekly") return originalFrequency.day === day;
@@ -76,6 +82,10 @@ function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: Routin
   const { fields, append, remove } = useFieldArray({ control, name: "slots" });
   const frequency = useWatch({ control, name: "frequency" });
   const weekdays = useWatch({ control, name: "weekdays" });
+  const weeklyGoal = useWatch({ control, name: "weeklyGoal" });
+  const goalLimit = frequency === "weekdays" ? weekdays.filter(Boolean).length
+    : frequency === "daily" ? 7
+    : originalFrequency?.kind === frequency ? maxWeeklyGoal(originalFrequency) : 1;
   const setDays = (days: boolean[]) => setValue("weekdays", days, { shouldDirty: true, shouldValidate: true });
   const changeFrequency = (kind: TaskForm["frequency"]) => {
     setValue("frequency", kind, { shouldDirty: true });
@@ -105,8 +115,13 @@ function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: Routin
         if (originalFrequency?.kind !== values.frequency) return;
         schedule = originalFrequency;
     }
+    const goal = Math.min(values.weeklyGoal, maxWeeklyGoal(schedule)) || null;
+    const weeklyGoals = goal === currentGoal
+      ? task?.weeklyGoals
+      : [...(task?.weeklyGoals ?? []).filter((entry) => entry.fromWeek !== weekStart), { fromWeek: weekStart, days: goal }];
     const config = { ...block?.config, task: {
       id: task?.id ?? uid("task"), title: values.title, description: values.description, frequency: schedule,
+      weeklyGoals,
       slots: values.slots.map(({ slotId, ...slot }) => ({ ...slot, id: slotId ?? uid("slot") })),
     } };
     if (block) updateBlock(page.id, block.id, { config });
@@ -137,6 +152,16 @@ function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: Routin
         {errors.weekdays?.message && <p role="alert" className="mt-2 text-xs text-danger-ink">{errors.weekdays.message}</p>}
       </fieldset>
     )}
+    <label className="field-label">
+      {ar ? "الهدف الأسبوعي" : "Weekly goal"}
+      <select className="input" value={Math.min(weeklyGoal, goalLimit)} onChange={(event) => setValue("weeklyGoal", Number(event.target.value), { shouldDirty: true })}>
+        <option value={0}>{ar ? "بدون هدف" : "No goal"}</option>
+        {Array.from({ length: goalLimit }, (_, index) => index + 1).map((days) => (
+          <option key={days} value={days}>{ar ? `أيام الإنجاز: ${days}` : `${days} ${days === 1 ? "completed day" : "completed days"}`}</option>
+        ))}
+      </select>
+      <span>{ar ? "إكمال أي موعد للعادة بيحسب يوم واحد." : "Complete any scheduled time to count one day."}</span>
+    </label>
     <fieldset><div className="mb-2 flex items-center justify-between"><legend className="field-label">Time slots</legend><Button type="button" size="sm" variant="ghost" onClick={() => append({ label: "", time: "12:00", reminder: true })}><Plus className="size-3.5" />Add time</Button></div><div className="space-y-2">{fields.map((field, index) => <div key={field.id} className="grid grid-cols-[1fr_110px_36px] gap-2"><input className="input" placeholder="Label" {...register(`slots.${index}.label`)} /><input className="input" type="time" {...register(`slots.${index}.time`)} /><Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)} aria-label="Remove time"><Trash2 className="size-4" /></Button></div>)}</div></fieldset>
     <Button className="w-full" type="submit">{task ? "Save task" : "Create task"}</Button>
   </form></Modal>;

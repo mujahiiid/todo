@@ -1,5 +1,5 @@
 import { addDays, differenceInCalendarDays, parseISO } from "date-fns";
-import type { CompletionLog, RoutineTask } from "@/lib/types";
+import type { CompletionLog, Frequency, RoutineTask } from "@/lib/types";
 import { dateKey, isTaskDue } from "@/lib/week";
 
 export const XP_PER_COMPLETED_DAY = 10;
@@ -14,13 +14,41 @@ const badgeMilestones = [
 
 export type HabitBadgeId = typeof badgeMilestones[number]["id"];
 
-export function getHabitProgress(task: RoutineTask, logs: CompletionLog[]) {
+export function maxWeeklyGoal(frequency: Frequency) {
+  switch (frequency.kind) {
+    case "daily": return 7;
+    case "weekdays": return new Set(frequency.days).size;
+    case "interval": return Math.max(1, Math.min(7, Math.floor(7 / frequency.every)));
+    default: return 1;
+  }
+}
+
+export function getWeeklyGoalTarget(task: RoutineTask | undefined, weekStart: string) {
+  const entry = task?.weeklyGoals?.reduce<NonNullable<RoutineTask["weeklyGoals"]>[number] | undefined>(
+    (latest, goal) => goal.fromWeek <= weekStart && (!latest || goal.fromWeek >= latest.fromWeek) ? goal : latest,
+    undefined,
+  );
+  return entry?.days ?? null;
+}
+
+function completedHabitDates(task: RoutineTask, logs: CompletionLog[]) {
   const slotIds = new Set(task.slots.map((slot) => slot.id));
-  const completedDates = new Set(
+  return new Set(
     logs
       .filter((log) => log.taskId === task.id && slotIds.has(log.slotId) && log.status === "completed")
       .map((log) => log.date),
   );
+}
+
+export function getWeeklyGoalProgress(task: RoutineTask, logs: CompletionLog[], weekStart: string, weekEnd: string) {
+  const target = getWeeklyGoalTarget(task, weekStart);
+  if (target === null) return null;
+  const completedDays = [...completedHabitDates(task, logs)].filter((day) => day >= weekStart && day <= weekEnd).length;
+  return { target, completedDays };
+}
+
+export function getHabitProgress(task: RoutineTask, logs: CompletionLog[]) {
+  const completedDates = completedHabitDates(task, logs);
   const totalXp = completedDates.size * XP_PER_COMPLETED_DAY;
   const level = Math.floor(totalXp / XP_PER_LEVEL) + 1;
   const xpIntoLevel = totalXp % XP_PER_LEVEL;

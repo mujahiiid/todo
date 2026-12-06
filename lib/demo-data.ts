@@ -45,6 +45,7 @@ export const portfolioDemoState: AppState = {
       return block("demo-routine", id, "task", index, {
         task: {
           id, title, frequency: { kind: "daily" },
+          weeklyGoals: [{ fromWeek: "2026-01-01", days: [3, 4, 5][index] }],
           slots: [{ id: `${id}-slot`, time: ["08:00", "09:00", "20:00"][index], reminder: false }],
         },
       });
