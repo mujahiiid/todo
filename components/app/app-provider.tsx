@@ -25,9 +25,17 @@ type Context = {
 
 const AppContext = createContext<Context | null>(null);
 const pausedSyncKey = "ritual-paused-sync-v1";
+const emptyState: AppState = { pages: [], logs: [], settings: demoState.settings };
+
+function newLocalState(): AppState {
+  return {
+    ...emptyState,
+    settings: { ...emptyState.settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" },
+  };
+}
 
 export function AppProvider({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
-  const [state, setState] = useState<AppState>(demo ? portfolioDemoState : demoState);
+  const [state, setState] = useState<AppState>(demo ? portfolioDemoState : emptyState);
   const [hydrated, setHydrated] = useState(demo);
   const [syncInfo, setSyncInfo] = useState<Context["syncInfo"]>({ status: "checking", email: null, message: null });
   const syncUserId = useRef<string | null>(null);
@@ -79,7 +87,7 @@ export function AppProvider({ children, demo = false }: { children: React.ReactN
       if (pausedLocalKey) {
         localKey.current = pausedLocalKey;
         const snapshot = parseStoredSnapshot(localStorage.getItem(pausedLocalKey));
-        const localState = snapshot?.state ?? { ...demoState, pages: [], logs: [] };
+        const localState = snapshot?.state ?? newLocalState();
         loadedState.current = localState;
         setState(localState);
         setSyncInfo({ status: "paused", email: null, message: null });
@@ -113,10 +121,7 @@ export function AppProvider({ children, demo = false }: { children: React.ReactN
             setSyncInfo((current) => ({ ...current, status: "error", message: "Could not load your saved habits from the cloud." }));
           }
           const remote = data && isAppState(data.state) ? createSnapshot(data.state, data.updated_at) : null;
-          if (!selected) {
-            const emptyState: AppState = { ...demoState, pages: [], logs: [], settings: { ...demoState.settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } };
-            selected = createSnapshot(emptyState);
-          }
+          selected ??= createSnapshot(newLocalState());
           const base = newestSnapshot(remote, local) ?? (user.is_anonymous && !error ? legacy : null) ?? selected;
           selected = pendingAccountMerge && !error
             ? createSnapshot(mergeAppStates(pendingAccountMerge.state, base.state))
@@ -139,7 +144,7 @@ export function AppProvider({ children, demo = false }: { children: React.ReactN
         console.error("[Ritual sync] Could not initialize sync", error);
         setSyncInfo({ status: "error", email: null, message: "Could not connect to cloud sync. Reload and try again." });
       }
-      selected ??= createSnapshot(demoState);
+      selected ??= createSnapshot(newLocalState());
       if (syncUserId.current) localStorage.setItem(localKey.current, JSON.stringify(selected));
       loadedState.current = selected.state;
       setState(selected.state); setHydrated(true);

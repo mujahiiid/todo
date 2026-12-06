@@ -6,20 +6,25 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useRoutine } from "@/components/app/app-provider";
 import { WeekTracker } from "@/components/app/week-tracker";
-import type { RoutineBlock, RoutinePage } from "@/lib/types";
+import type { Frequency, RoutineBlock, RoutinePage } from "@/lib/types";
 import { formatWeekLabel, pageTasks } from "@/lib/week";
 import { cn, uid } from "@/lib/utils";
 
 const taskSchema = z.object({
-  title: z.string().min(1, "Add a title"), description: z.string().optional(), frequency: z.enum(["daily", "weekdays", "weekly"]),
-  weekdays: z.array(z.boolean()).length(7), slots: z.array(z.object({ label: z.string(), time: z.string().min(1), reminder: z.boolean() })).min(1),
-});
+  title: z.string().trim().min(1, "Add a title"), description: z.string().optional(),
+  frequency: z.enum(["daily", "weekdays", "weekly", "once", "interval"]),
+  weekdays: z.array(z.boolean()).length(7),
+  slots: z.array(z.object({ slotId: z.string().optional(), label: z.string(), time: z.string().min(1), reminder: z.boolean() })).min(1),
+}).refine(({ frequency, weekdays }) => {
+  const selected = weekdays.filter(Boolean).length;
+  return frequency === "weekly" ? selected === 1 : frequency !== "weekdays" || selected > 0;
+}, { path: ["weekdays"], message: "Choose at least one day." });
 type TaskForm = z.infer<typeof taskSchema>;
 
 function SortableBlock({ block, children, onDelete }: { block: RoutineBlock; children: React.ReactNode; onDelete: () => void }) {
@@ -29,22 +34,98 @@ function SortableBlock({ block, children, onDelete }: { block: RoutineBlock; chi
   </div>;
 }
 
-function TaskModal({ page, open, onClose }: { page: RoutinePage; open: boolean; onClose: () => void }) {
-  const { addBlock } = useRoutine(); const { register, control, handleSubmit, formState: { errors } } = useForm<TaskForm>({ resolver: zodResolver(taskSchema), defaultValues: { title: "", description: "", frequency: "daily", weekdays: [false, true, false, true, false, true, false], slots: [{ label: "Morning", time: "09:00", reminder: true }] } });
+const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: RoutineBlock; onClose: () => void }) {
+  const { addBlock, updateBlock, state } = useRoutine();
+  const task = block?.config.task;
+  const originalFrequency = task?.frequency;
+  const { register, control, setValue, handleSubmit, formState: { errors } } = useForm<TaskForm>({
+    resolver: zodResolver(taskSchema),
+    defaultValues: {
+      title: task?.title ?? "",
+      description: task?.description ?? "",
+      frequency: originalFrequency?.kind ?? "daily",
+      weekdays: weekdayNames.map((_, day) => {
+        if (originalFrequency?.kind === "weekdays") return originalFrequency.days.includes(day);
+        if (originalFrequency?.kind === "weekly") return originalFrequency.day === day;
+        return true;
+      }),
+      slots: task?.slots.map(({ id, label, time, reminder }) => ({ slotId: id, label: label ?? "", time, reminder }))
+        ?? [{ label: "Morning", time: "09:00", reminder: true }],
+    },
+  });
   const { fields, append, remove } = useFieldArray({ control, name: "slots" });
-  const submit = (values: TaskForm) => { const id = uid("block"); const created = new Date().toISOString(); const days = values.weekdays.flatMap((enabled, day) => enabled ? [day] : []); addBlock(page.id, { id, pageId: page.id, type: "task", position: page.blocks.length, createdAt: created, updatedAt: created, config: { task: { id: uid("task"), title: values.title, description: values.description, frequency: values.frequency === "daily" ? { kind: "daily" } : values.frequency === "weekly" ? { kind: "weekly", day: days[0] ?? 6 } : { kind: "weekdays", days }, slots: values.slots.map((slot) => ({ ...slot, id: uid("slot") })) } } }); onClose(); };
-  return <Modal open={open} title="New task" onClose={onClose}><form onSubmit={handleSubmit(submit)} className="space-y-5">
+  const frequency = useWatch({ control, name: "frequency" });
+  const weekdays = useWatch({ control, name: "weekdays" });
+  const setDays = (days: boolean[]) => setValue("weekdays", days, { shouldDirty: true, shouldValidate: true });
+  const changeFrequency = (kind: TaskForm["frequency"]) => {
+    setValue("frequency", kind, { shouldDirty: true });
+    if (kind === "daily") setDays(weekdayNames.map(() => true));
+    if (kind === "weekly") {
+      const first = weekdays.filter(Boolean).length === 1 ? weekdays.indexOf(true) : state.settings.weekStartsOn;
+      setDays(weekdayNames.map((_, day) => day === first));
+    }
+  };
+  const toggleDay = (day: number) => {
+    if (frequency === "weekly") {
+      setDays(weekdayNames.map((_, index) => index === day));
+      return;
+    }
+    const next = weekdays.map((selected, index) => index === day ? !selected : selected);
+    setValue("frequency", next.every(Boolean) ? "daily" : "weekdays", { shouldDirty: true });
+    setDays(next);
+  };
+  const submit = (values: TaskForm) => {
+    const days = values.weekdays.flatMap((enabled, day) => enabled ? [day] : []);
+    let schedule: Frequency;
+    switch (values.frequency) {
+      case "daily": schedule = { kind: "daily" }; break;
+      case "weekly": schedule = { kind: "weekly", day: days[0] }; break;
+      case "weekdays": schedule = { kind: "weekdays", days }; break;
+      default:
+        if (originalFrequency?.kind !== values.frequency) return;
+        schedule = originalFrequency;
+    }
+    const config = { ...block?.config, task: {
+      id: task?.id ?? uid("task"), title: values.title, description: values.description, frequency: schedule,
+      slots: values.slots.map(({ slotId, ...slot }) => ({ ...slot, id: slotId ?? uid("slot") })),
+    } };
+    if (block) updateBlock(page.id, block.id, { config });
+    else {
+      const created = new Date().toISOString();
+      addBlock(page.id, { id: uid("block"), pageId: page.id, type: "task", position: page.blocks.length, createdAt: created, updatedAt: created, config });
+    }
+    onClose();
+  };
+  return <Modal open title={task ? "Edit task" : "New task"} onClose={onClose}><form onSubmit={handleSubmit(submit)} className="space-y-5">
     <label className="field-label">Task name<input className="input" placeholder="e.g. Minoxidil" {...register("title")} />{errors.title && <span className="text-xs text-red-300">{errors.title.message}</span>}</label>
     <label className="field-label">Description<textarea className="input min-h-20 resize-none" placeholder="Optional note" {...register("description")} /></label>
-    <label className="field-label">Frequency<select className="input" {...register("frequency")}><option value="daily">Every day</option><option value="weekdays">Specific weekdays</option><option value="weekly">Once a week</option></select></label>
-    <fieldset><legend className="field-label mb-2">Days</legend><div className="grid grid-cols-7 gap-1">{"SMTWTFS".split("").map((day, index) => <label key={index} className="grid cursor-pointer place-items-center gap-1 text-[10px] text-zinc-500"><span>{day}</span><input type="checkbox" className="size-5 accent-lime-300" {...register(`weekdays.${index}`)} /></label>)}</div></fieldset>
+    <label className="field-label">Frequency<select className="input" value={frequency} onChange={(event) => changeFrequency(event.target.value as TaskForm["frequency"])}>
+      <option value="daily">Every day</option><option value="weekdays">Selected days</option><option value="weekly">Once a week</option>
+      {originalFrequency?.kind === "once" && <option value="once">One time</option>}
+      {originalFrequency?.kind === "interval" && <option value="interval">Every {originalFrequency.every} days</option>}
+    </select></label>
+    {frequency !== "once" && frequency !== "interval" && (
+      <fieldset>
+        <legend className="field-label mb-2">{frequency === "weekly" ? "Choose one day" : "Days"}</legend>
+        <div className="grid grid-cols-7 gap-1">
+          {weekdayNames.map((day, index) => <label key={day} title={day} className="grid cursor-pointer place-items-center gap-1 text-xs text-zinc-400">
+            <span aria-hidden="true">{day.slice(0, 3)}</span>
+            <input aria-label={day} type={frequency === "weekly" ? "radio" : "checkbox"} name={frequency === "weekly" ? "weekly-day" : undefined}
+              className="size-5 accent-lime-300" checked={weekdays[index]} onChange={() => toggleDay(index)} />
+          </label>)}
+        </div>
+        {errors.weekdays?.message && <p role="alert" className="mt-2 text-xs text-red-300">{errors.weekdays.message}</p>}
+      </fieldset>
+    )}
     <fieldset><div className="mb-2 flex items-center justify-between"><legend className="field-label">Time slots</legend><Button type="button" size="sm" variant="ghost" onClick={() => append({ label: "", time: "12:00", reminder: true })}><Plus className="size-3.5" />Add time</Button></div><div className="space-y-2">{fields.map((field, index) => <div key={field.id} className="grid grid-cols-[1fr_110px_36px] gap-2"><input className="input" placeholder="Label" {...register(`slots.${index}.label`)} /><input className="input" type="time" {...register(`slots.${index}.time`)} /><Button type="button" variant="ghost" size="icon" onClick={() => fields.length > 1 && remove(index)} aria-label="Remove time"><Trash2 className="size-4" /></Button></div>)}</div></fieldset>
-    <Button className="w-full" type="submit">Create task</Button>
+    <Button className="w-full" type="submit">{task ? "Save task" : "Create task"}</Button>
   </form></Modal>;
 }
 
 export function PageView({ page }: { page: RoutinePage }) {
-  const { updatePage, deleteBlock, addBlock, reorderBlocks } = useRoutine(); const [taskOpen, setTaskOpen] = useState(false); const [editing, setEditing] = useState(false); const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const { updatePage, deleteBlock, addBlock, reorderBlocks } = useRoutine(); const [taskOpen, setTaskOpen] = useState(false); const [taskToEdit, setTaskToEdit] = useState<RoutineBlock>(); const [editing, setEditing] = useState(false); const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const tasks = pageTasks(page.blocks); const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderBlocks(page.id, String(active.id), String(over.id)); };
   const addText = (type: "text" | "section" | "divider" | "spacer") => { const created = new Date().toISOString(); addBlock(page.id, { id: uid("block"), pageId: page.id, type, position: page.blocks.length, config: type === "section" ? { text: "New section" } : type === "text" ? { text: "Write a note…" } : {}, createdAt: created, updatedAt: created }); };
   return <div className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
@@ -52,9 +133,9 @@ export function PageView({ page }: { page: RoutinePage }) {
       <textarea value={page.description ?? ""} onChange={(event) => updatePage(page.id, { description: event.target.value })} placeholder="Add a description…" className="min-h-16 w-full resize-none bg-transparent text-[15px] leading-7 text-zinc-500 outline-none placeholder:text-zinc-800" />
     </header>
     <DndContext sensors={sensors} onDragEnd={dragEnd}><SortableContext items={page.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{page.blocks.filter((b) => b.type !== "task").map((block) => <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}>{block.type === "divider" ? <hr className="border-white/[.07]" /> : block.type === "spacer" ? <div className="h-8" /> : block.type === "section" ? <input className="w-full bg-transparent text-xs font-semibold uppercase tracking-[.18em] text-zinc-500 outline-none" value={block.config.text ?? ""} onChange={(e) => updatePage(page.id, { blocks: page.blocks.map((b) => b.id === block.id ? { ...b, config: { text: e.target.value } } : b) })} /> : <textarea className="w-full resize-none bg-transparent text-sm leading-7 text-zinc-400 outline-none" value={block.config.text ?? ""} onChange={(e) => updatePage(page.id, { blocks: page.blocks.map((b) => b.id === block.id ? { ...b, config: { text: e.target.value } } : b) })} />}</SortableBlock>)}</div></SortableContext></DndContext>
-    {page.blocks.some((block) => block.type === "task") && <DndContext sensors={sensors} onDragEnd={dragEnd}><SortableContext items={page.blocks.filter((block) => block.type === "task").map((block) => block.id)} strategy={verticalListSortingStrategy}><div className="mb-7 space-y-2">{page.blocks.filter((block) => block.type === "task").map((block) => <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}><div className="rounded-xl border border-white/[.06] px-4 py-3 pe-24"><div className="text-sm text-zinc-300">{block.config.task?.title}</div><div className="mt-1 text-xs text-zinc-700">{block.config.task?.slots.length} time {block.config.task?.slots.length === 1 ? "slot" : "slots"} · drag to reorder</div></div></SortableBlock>)}</div></SortableContext></DndContext>}
+    {page.blocks.some((block) => block.type === "task") && <DndContext sensors={sensors} onDragEnd={dragEnd}><SortableContext items={page.blocks.filter((block) => block.type === "task").map((block) => block.id)} strategy={verticalListSortingStrategy}><div className="mb-7 space-y-2">{page.blocks.filter((block) => block.type === "task").map((block) => <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}><div className="flex items-center gap-3 rounded-xl border border-white/[.06] px-4 py-3 pe-24 lg:pe-3"><div className="min-w-0 flex-1"><div className="text-sm text-zinc-300">{block.config.task?.title}</div><div className="mt-1 text-xs text-zinc-500">{block.config.task?.slots.length} time {block.config.task?.slots.length === 1 ? "slot" : "slots"}</div></div>{block.config.task && <Button type="button" size="sm" variant="ghost" onClick={() => { setTaskToEdit(block); setTaskOpen(true); }}><Pencil className="size-3.5" />Edit task</Button>}</div></SortableBlock>)}</div></SortableContext></DndContext>}
     <div className="my-7 h-px bg-white/[.07]" /><WeekTracker tasks={tasks} />
     <div className="mt-8 flex flex-wrap gap-2"><Button onClick={() => setTaskOpen(true)}><Plus className="size-4" />Add task</Button><Button variant="outline" onClick={() => addText("section")}>Section</Button><Button variant="outline" onClick={() => addText("text")}>Text</Button><Button variant="outline" onClick={() => addText("divider")}>Divider</Button></div>
-    <TaskModal page={page} open={taskOpen} onClose={() => setTaskOpen(false)} />
+    {taskOpen && <TaskModal page={page} block={taskToEdit} onClose={() => { setTaskOpen(false); setTaskToEdit(undefined); }} />}
   </div>;
 }

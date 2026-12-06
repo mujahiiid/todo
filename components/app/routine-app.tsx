@@ -19,9 +19,14 @@ function NewPageModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
 }
 
 function Shell({ initialView }: { initialView: View }) {
-  const { state, deletePage, duplicatePage } = useRoutine(); const [view, setView] = useState<View>(initialView); const [selectedPage, setSelectedPage] = useState<string | undefined>(state.pages[0]?.id); const [newOpen, setNewOpen] = useState(false); const page = state.pages.find((item) => item.id === selectedPage);
+  const { state, hydrated, deletePage, duplicatePage } = useRoutine(); const [view, setView] = useState<View>(initialView); const [selectedPage, setSelectedPage] = useState<string | undefined>(state.pages[0]?.id); const [newOpen, setNewOpen] = useState(false); const page = state.pages.find((item) => item.id === selectedPage);
   useEffect(() => { document.documentElement.dir = state.settings.locale === "ar" ? "rtl" : "ltr"; document.documentElement.lang = state.settings.locale; document.documentElement.classList.toggle("light", state.settings.theme === "light"); }, [state.settings.locale, state.settings.theme]);
   const navigate = (next: string, pageId?: string) => { setView(next as View); if (pageId) setSelectedPage(pageId); };
+  if (!hydrated) return (
+    <main className="grid min-h-dvh w-full place-items-center bg-[#0a0a0b] text-zinc-400" aria-busy="true">
+      <p role="status" className="text-sm">Loading your workspace…</p>
+    </main>
+  );
   return <div className="flex min-h-dvh bg-[#0a0a0b] text-zinc-100"><Sidebar view={view} selectedPage={selectedPage} onNavigate={navigate} onNewPage={() => setNewOpen(true)} /><div className="min-w-0 flex-1">{view === "today" && <TodayView />}{view === "stats" && <StatisticsView />}{view === "history" && <HistoryView />}{view === "settings" && <SettingsView />}{view === "page" && page && <><PageView page={page} /><div className="fixed bottom-4 end-4 hidden gap-2 sm:flex"><Button variant="outline" size="sm" onClick={() => { duplicatePage(page.id); toast.success("Page duplicated"); }}><Copy className="size-3.5" />Duplicate</Button><Button variant="danger" size="sm" onClick={() => { if (confirm(`Delete “${page.name}”? This cannot be undone.`)) { deletePage(page.id); setView("today"); toast.success("Page deleted"); } }}><Trash2 className="size-3.5" />Delete</Button></div></>}</div><NewPageModal open={newOpen} onClose={() => setNewOpen(false)} onCreated={(id) => { setSelectedPage(id); setView("page"); }} /><Toaster theme="dark" position="bottom-center" richColors /></div>;
 }
 
