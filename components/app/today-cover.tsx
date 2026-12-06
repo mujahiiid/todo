@@ -167,7 +167,7 @@ export function CoverEditor({ value, locale, habitCount, onClose, onSave }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1">
             {draft.photo && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setDraft({ ...defaultAppearance, name: draft.name })}>{ar ? "إزالة الصورة" : "Remove photo"}</Button>}
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft(defaultAppearance); setError(""); }}><RotateCcw className="size-4" />{ar ? "استعادة الافتراضي" : "Reset to default"}</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setDraft({ ...defaultAppearance, name: draft.name }); setError(""); }}><RotateCcw className="size-4" />{ar ? "استعادة الغلاف الافتراضي" : "Reset cover"}</Button>
           </div>
           <Button type="submit" disabled={busy}>{ar ? "حفظ المظهر" : "Save appearance"}</Button>
         </div>

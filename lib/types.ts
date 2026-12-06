@@ -63,6 +63,7 @@ export interface TodayAppearance {
 
 export interface UserSettings {
   todayAppearance?: TodayAppearance;
+  displayNamePromptDismissed?: boolean;
   locale: Locale;
   weekStartsOn: number;
   timezone: string;

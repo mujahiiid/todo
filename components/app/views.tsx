@@ -1,9 +1,10 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Award, Bell, Check, Download, Flame, Globe2, Moon, Sparkles, TrendingUp, X } from "lucide-react";
+import { Award, Bell, Check, Download, Flame, Globe2, Moon, Sparkles, TrendingUp, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { StatusButton } from "@/components/app/status-button";
 import { CoverEditor, TodayCover, defaultAppearance } from "@/components/app/today-cover";
@@ -16,6 +17,34 @@ import { currentTaskStreak, dateKey, formatWeekLabel, isTaskDue, pageTasks, week
 function vapidKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4); const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
   return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+}
+
+function DisplayNameForm({ prompt = false }: { prompt?: boolean }) {
+  const { state, updateSettings } = useRoutine();
+  const appearance = state.settings.todayAppearance ?? defaultAppearance;
+  const [name, setName] = useState(appearance.name);
+  const ar = state.settings.locale === "ar";
+  const trimmedName = name.trim();
+
+  return (
+    <form className="rounded-2xl border border-ink/10 bg-surface p-4" onSubmit={(event) => {
+      event.preventDefault();
+      if (prompt && !trimmedName) return;
+      updateSettings({ todayAppearance: { ...appearance, name: trimmedName }, displayNamePromptDismissed: true });
+      setName(trimmedName);
+      toast.success(ar ? "تم حفظ اسم العرض" : "Display name saved");
+    }}>
+      {prompt && <h2 className="mb-3 text-base font-semibold text-foreground">{ar ? "تحب نناديك إيه؟" : "What should we call you?"}</h2>}
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="field-label min-w-40 flex-1">
+          {ar ? "اسم العرض" : "Display name"}
+          <input className="input" autoComplete="nickname" maxLength={40} value={name} onChange={(event) => setName(event.target.value)} placeholder={ar ? "اسمك" : "Your name"} />
+        </label>
+        <Button type="submit" disabled={prompt ? !trimmedName : trimmedName === appearance.name}>{ar ? "حفظ الاسم" : "Save name"}</Button>
+        {prompt && <Button type="button" variant="ghost" onClick={() => updateSettings({ displayNamePromptDismissed: true })}>{ar ? "لاحقًا" : "Later"}</Button>}
+      </div>
+    </form>
+  );
 }
 
 export function TodayView() {
@@ -36,6 +65,7 @@ export function TodayView() {
       <TodayCover appearance={appearance} locale={state.settings.locale} date={format(today, "EEEE, d MMMM")} habitCount={habitCount} onEdit={hydrated ? () => setEditCover(true) : undefined} />
       <section className="space-y-5 px-5 pb-8 sm:px-10 lg:px-14">
         {demo && <p className="text-sm text-muted">Demo workspace · Changes last until you close or reload this page.</p>}
+        {hydrated && !demo && !appearance.name.trim() && !state.settings.displayNamePromptDismissed && <DisplayNameForm prompt />}
         <h2 className="text-xl font-semibold tracking-tight text-foreground">{state.settings.locale === "ar" ? "عادات اليوم" : "Today’s habits"}</h2>
         {groups.length ? groups.map(({ page, entries }) => (
           <section key={page.id}>
@@ -131,6 +161,10 @@ export function SettingsView() {
   return <main className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
     <h1 className="text-4xl font-semibold tracking-tight text-foreground">{t.settings}</h1>
     <div className="mt-10 space-y-10">
+      <section>
+        <h2 className="settings-title"><UserRound className="size-4" />{arabic ? "الملف الشخصي" : "Profile"}</h2>
+        <DisplayNameForm />
+      </section>
       <section>
         <h2 className="settings-title"><Globe2 className="size-4" />{t.accountSync}</h2>
         <div className="rounded-2xl border border-ink/[.07] p-5">
