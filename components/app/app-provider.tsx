@@ -10,7 +10,9 @@ import { accountStorageKey, createSnapshot, isAppState, legacyStorageKey, mergeA
 
 type Context = {
   state: AppState; hydrated: boolean;
-  syncInfo: { status: "checking" | "guest" | "connected" | "local" | "error"; email: string | null; message: string | null };
+  syncInfo: { status: "checking" | "guest" | "connected" | "local" | "error" | "paused"; email: string | null; message: string | null };
+  pauseSync: () => void;
+  resumeSync: () => void;
   addPage: (template: "blank" | "daily" | "habit", name: string) => string;
   updatePage: (id: string, patch: Partial<RoutinePage>) => void; deletePage: (id: string) => void; duplicatePage: (id: string) => void;
   reorderPages: (active: string, over: string) => void; addBlock: (pageId: string, block: RoutineBlock) => void;
@@ -21,6 +23,7 @@ type Context = {
 };
 
 const AppContext = createContext<Context | null>(null);
+const pausedSyncKey = "ritual-paused-sync-v1";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(demoState);
@@ -29,8 +32,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const syncUserId = useRef<string | null>(null);
   const localKey = useRef(legacyStorageKey);
   const loadedState = useRef<AppState | null>(null);
+  const activeSave = useRef<AbortController | null>(null);
+
+  const pauseSync = useCallback(() => {
+    localStorage.setItem(pausedSyncKey, localKey.current);
+    syncUserId.current = null;
+    activeSave.current?.abort();
+    setSyncInfo((current) => ({ ...current, status: "paused", message: null }));
+  }, []);
+
+  const resumeSync = useCallback(() => {
+    localStorage.removeItem(pausedSyncKey);
+    window.history.replaceState(null, "", "/app?view=settings");
+    window.location.reload();
+  }, []);
+
   useEffect(() => {
     const timer = window.setTimeout(async () => {
+      const pausedLocalKey = localStorage.getItem(pausedSyncKey);
+      if (pausedLocalKey) {
+        localKey.current = pausedLocalKey;
+        const snapshot = parseStoredSnapshot(localStorage.getItem(pausedLocalKey));
+        const localState = snapshot?.state ?? { ...demoState, pages: [], logs: [] };
+        loadedState.current = localState;
+        setState(localState);
+        setSyncInfo({ status: "paused", email: null, message: null });
+        setHydrated(true);
+        return;
+      }
       const legacy = parseStoredSnapshot(localStorage.getItem(legacyStorageKey));
       let selected = legacy;
       const supabase = createClient();
@@ -97,9 +126,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(localKey.current, JSON.stringify(snapshot));
     if (!syncUserId.current) return;
     const timer = window.setTimeout(async () => {
+      const userId = syncUserId.current;
+      if (!userId || localStorage.getItem(pausedSyncKey)) return;
       const supabase = createClient();
       if (!supabase) return;
-      const { error } = await supabase.from("user_app_states").upsert({ user_id: syncUserId.current, state: snapshot.state, updated_at: snapshot.updatedAt });
+      const controller = new AbortController();
+      activeSave.current = controller;
+      const { error } = await supabase.from("user_app_states").upsert({ user_id: userId, state: snapshot.state, updated_at: snapshot.updatedAt }).abortSignal(controller.signal);
+      if (activeSave.current === controller) activeSave.current = null;
+      if (controller.signal.aborted || localStorage.getItem(pausedSyncKey)) return;
       if (error) {
         console.error("[Ritual sync] Could not save cloud data", error.message);
         setSyncInfo((current) => ({ ...current, status: "error", message: "Changes are saved on this device but could not sync to the cloud." }));
@@ -124,7 +159,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reorderBlocks = useCallback((pageId: string, active: string, over: string) => setState((s) => ({ ...s, pages: s.pages.map((p) => { if (p.id !== pageId) return p; const oldIndex = p.blocks.findIndex((b) => b.id === active); const newIndex = p.blocks.findIndex((b) => b.id === over); return { ...p, blocks: arrayMove(p.blocks, oldIndex, newIndex).map((b, position) => ({ ...b, position })) }; }) })), []);
   const setStatus = useCallback((taskId: string, date: string, slotId: string, status: TaskStatus) => setState((s) => { const other = s.logs.filter((log) => !(log.taskId === taskId && log.date === date && log.slotId === slotId)); const log: CompletionLog = { taskId, date, slotId, status, completedAt: status === "completed" ? new Date().toISOString() : undefined }; return { ...s, logs: status === "pending" ? other : [...other, log] }; }), []);
   const updateSettings = useCallback((patch: Partial<UserSettings>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })), []);
-  const value = useMemo(() => ({ state, hydrated, syncInfo, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, syncInfo, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
+  const value = useMemo(() => ({ state, hydrated, syncInfo, pauseSync, resumeSync, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, syncInfo, pauseSync, resumeSync, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

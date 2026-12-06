@@ -58,7 +58,7 @@ export function HistoryView() {
 }
 
 export function SettingsView() {
-  const { state, hydrated, syncInfo, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
+  const { state, hydrated, syncInfo, pauseSync, resumeSync, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
   const requestNotifications = async () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
     const permission = await Notification.requestPermission(); updateSettings({ notifications: permission === "granted" });
@@ -68,6 +68,8 @@ export function SettingsView() {
   };
   const connected = syncInfo.email !== null;
   const arabic = state.settings.locale === "ar";
+  const paused = syncInfo.status === "paused";
+  const canPause = connected || syncInfo.status === "guest" || syncInfo.status === "error";
   return <main className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
     <h1 className="text-4xl font-semibold tracking-tight text-white">{t.settings}</h1>
     <div className="mt-10 space-y-10">
@@ -78,19 +80,32 @@ export function SettingsView() {
             {!hydrated ? t.checkingAccount : connected ? <>{t.signedInAs} <bdi className="break-all">{syncInfo.email}</bdi></> : syncInfo.status === "local" ? t.localOnly : syncInfo.status === "guest" ? t.guestSession : null}
           </p>
           {hydrated && syncInfo.message && <p role="alert" className="mt-2 text-sm text-red-300">{syncInfo.message}</p>}
-          {hydrated && connected && !syncInfo.message && (
+          {hydrated && paused && (
+            <p role="status" className="mt-2 text-sm text-amber-200">
+              {arabic ? "المزامنة متوقفة في هذا المتصفح. تغييراتك تُحفظ محليًا." : "Sync is paused in this browser. Changes are saved locally."}
+            </p>
+          )}
+          {hydrated && connected && !paused && !syncInfo.message && (
             <p className="mt-2 text-sm text-zinc-400">{state.pages.some((page) => pageTasks(page.blocks).length) ? t.syncOn : t.noHabitsForAccount}</p>
           )}
-          {hydrated && !connected && syncInfo.status !== "local" && (
+          {hydrated && !connected && !paused && syncInfo.status !== "local" && (
             <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-lime-300 px-4 text-sm font-medium text-zinc-950">
               {arabic ? "اربط بريدك" : "Connect with email"}
             </Link>
           )}
-          {hydrated && (connected || syncInfo.status === "error") && (
-            // A full page load reconnects the account and fetches the latest cloud copy.
-            <a href="/app?view=settings" className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-white/10 px-4 text-sm">
-              {arabic ? "تحديث المزامنة" : "Refresh sync"}
-            </a>
+          {hydrated && (paused || canPause) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {paused ? (
+                <Button type="button" onClick={resumeSync}>{arabic ? "استئناف المزامنة" : "Resume sync"}</Button>
+              ) : (
+                <Button type="button" variant="outline" onClick={pauseSync}>{arabic ? "إيقاف المزامنة" : "Pause sync"}</Button>
+              )}
+              {!paused && (connected || syncInfo.status === "error") && (
+                <a href="/app?view=settings" className="inline-flex min-h-10 items-center rounded-xl border border-white/10 px-4 text-sm">
+                  {arabic ? "تحديث المزامنة" : "Refresh sync"}
+                </a>
+              )}
+            </div>
           )}
         </div>
       </section>
