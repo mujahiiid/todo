@@ -58,7 +58,9 @@ export function HistoryView() {
 }
 
 export function SettingsView() {
-  const { state, hydrated, syncInfo, pauseSync, resumeSync, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
+  const { state, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState(false);
   const requestNotifications = async () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
     const permission = await Notification.requestPermission(); updateSettings({ notifications: permission === "granted" });
@@ -70,6 +72,13 @@ export function SettingsView() {
   const arabic = state.settings.locale === "ar";
   const paused = syncInfo.status === "paused";
   const canPause = connected || syncInfo.status === "guest" || syncInfo.status === "error";
+  const changeAccount = async () => {
+    setSwitching(true);
+    setSwitchError(false);
+    if (await switchAccount()) return;
+    setSwitchError(true);
+    setSwitching(false);
+  };
   return <main className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
     <h1 className="text-4xl font-semibold tracking-tight text-white">{t.settings}</h1>
     <div className="mt-10 space-y-10">
@@ -80,6 +89,7 @@ export function SettingsView() {
             {!hydrated ? t.checkingAccount : connected ? <>{t.signedInAs} <bdi className="break-all">{syncInfo.email}</bdi></> : syncInfo.status === "local" ? t.localOnly : syncInfo.status === "guest" ? t.guestSession : null}
           </p>
           {hydrated && syncInfo.message && <p role="alert" className="mt-2 text-sm text-red-300">{syncInfo.message}</p>}
+          {switchError && <p role="alert" className="mt-2 text-sm text-red-300">{arabic ? "تعذّر تسجيل الخروج. حاول مرة أخرى." : "Could not sign out. Try again."}</p>}
           {hydrated && paused && (
             <p role="status" className="mt-2 text-sm text-amber-200">
               {arabic ? "المزامنة متوقفة في هذا المتصفح. تغييراتك تُحفظ محليًا." : "Sync is paused in this browser. Changes are saved locally."}
@@ -95,10 +105,15 @@ export function SettingsView() {
           )}
           {hydrated && (paused || canPause) && (
             <div className="mt-4 flex flex-wrap gap-2">
+              {(connected || paused) && (
+                <Button type="button" onClick={changeAccount} disabled={switching}>
+                  {switching ? (arabic ? "جارٍ تسجيل الخروج…" : "Signing out…") : (arabic ? "تبديل الحساب" : "Switch account")}
+                </Button>
+              )}
               {paused ? (
-                <Button type="button" onClick={resumeSync}>{arabic ? "استئناف المزامنة" : "Resume sync"}</Button>
+                <Button type="button" variant="outline" onClick={resumeSync} disabled={switching}>{arabic ? "استئناف المزامنة" : "Resume sync"}</Button>
               ) : (
-                <Button type="button" variant="outline" onClick={pauseSync}>{arabic ? "إيقاف المزامنة" : "Pause sync"}</Button>
+                <Button type="button" variant="outline" onClick={pauseSync} disabled={switching}>{arabic ? "إيقاف المزامنة" : "Pause sync"}</Button>
               )}
               {!paused && (connected || syncInfo.status === "error") && (
                 <a href="/app?view=settings" className="inline-flex min-h-10 items-center rounded-xl border border-white/10 px-4 text-sm">

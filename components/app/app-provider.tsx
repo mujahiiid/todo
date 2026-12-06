@@ -13,6 +13,7 @@ type Context = {
   syncInfo: { status: "checking" | "guest" | "connected" | "local" | "error" | "paused"; email: string | null; message: string | null };
   pauseSync: () => void;
   resumeSync: () => void;
+  switchAccount: () => Promise<boolean>;
   addPage: (template: "blank" | "daily" | "habit", name: string) => string;
   updatePage: (id: string, patch: Partial<RoutinePage>) => void; deletePage: (id: string) => void; duplicatePage: (id: string) => void;
   reorderPages: (active: string, over: string) => void; addBlock: (pageId: string, block: RoutineBlock) => void;
@@ -45,6 +46,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(pausedSyncKey);
     window.history.replaceState(null, "", "/app?view=settings");
     window.location.reload();
+  }, []);
+
+  const switchAccount = useCallback(async () => {
+    const supabase = createClient();
+    if (!supabase) return false;
+
+    const previousUserId = syncUserId.current;
+    syncUserId.current = null;
+    activeSave.current?.abort();
+
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) {
+        syncUserId.current = previousUserId;
+        return false;
+      }
+    } catch {
+      syncUserId.current = previousUserId;
+      return false;
+    }
+
+    localStorage.removeItem(pausedSyncKey);
+    window.location.replace(new URL("/login", window.location.origin));
+    return true;
   }, []);
 
   useEffect(() => {
@@ -159,7 +184,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reorderBlocks = useCallback((pageId: string, active: string, over: string) => setState((s) => ({ ...s, pages: s.pages.map((p) => { if (p.id !== pageId) return p; const oldIndex = p.blocks.findIndex((b) => b.id === active); const newIndex = p.blocks.findIndex((b) => b.id === over); return { ...p, blocks: arrayMove(p.blocks, oldIndex, newIndex).map((b, position) => ({ ...b, position })) }; }) })), []);
   const setStatus = useCallback((taskId: string, date: string, slotId: string, status: TaskStatus) => setState((s) => { const other = s.logs.filter((log) => !(log.taskId === taskId && log.date === date && log.slotId === slotId)); const log: CompletionLog = { taskId, date, slotId, status, completedAt: status === "completed" ? new Date().toISOString() : undefined }; return { ...s, logs: status === "pending" ? other : [...other, log] }; }), []);
   const updateSettings = useCallback((patch: Partial<UserSettings>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })), []);
-  const value = useMemo(() => ({ state, hydrated, syncInfo, pauseSync, resumeSync, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, syncInfo, pauseSync, resumeSync, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
+  const value = useMemo(() => ({ state, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
