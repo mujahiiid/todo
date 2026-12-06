@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, FileText, LayoutList, Plus, Target, Trash2 } from "lucide-react";
+import { Copy, Plus, Trash2 } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { AppProvider, useRoutine } from "@/components/app/app-provider";
 import { Sidebar } from "@/components/app/sidebar";
@@ -13,9 +13,27 @@ import { Button } from "@/components/ui/button";
 type View = "today" | "page" | "stats" | "history" | "settings";
 
 function NewPageModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
-  const { addPage } = useRoutine(); const [name, setName] = useState(""); const [template, setTemplate] = useState<"blank" | "daily" | "habit">("daily");
-  const create = () => { const id = addPage(template, name.trim() || "Untitled routine"); setName(""); onClose(); onCreated(id); toast.success("Page created"); };
-  return <Modal open={open} title="Create a page" onClose={onClose}><div className="space-y-5"><label className="field-label">Page name<input className="input" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Skin routine" /></label><div><div className="field-label mb-2">Start with</div><div className="grid gap-2 sm:grid-cols-3">{([{ id: "daily", label: "Daily routine", Icon: LayoutList }, { id: "habit", label: "Habit tracker", Icon: Target }, { id: "blank", label: "Blank page", Icon: FileText }] as const).map(({ id, label, Icon }) => <button key={id} onClick={() => setTemplate(id)} className={`rounded-2xl border p-4 text-start transition ${template === id ? "border-lime-300/50 bg-lime-300/[.06]" : "border-white/[.07] hover:bg-white/[.03]"}`}><Icon className={`size-5 ${template === id ? "text-lime-300" : "text-zinc-600"}`} /><div className="mt-5 text-sm text-zinc-300">{label}</div></button>)}</div></div><Button className="w-full" onClick={create}><Plus className="size-4" />Create page</Button></div></Modal>;
+  const { addPage, state } = useRoutine();
+  const [name, setName] = useState("");
+  const ar = state.settings.locale === "ar";
+  return (
+    <Modal open={open} title={ar ? "صفحة جديدة" : "New page"} onClose={onClose}>
+      <form className="space-y-5" onSubmit={(event) => {
+        event.preventDefault();
+        const id = addPage(name.trim() || (ar ? "صفحة بدون عنوان" : "Untitled page"));
+        setName("");
+        onClose();
+        onCreated(id);
+        toast.success(ar ? "تم إنشاء الصفحة" : "Page created");
+      }}>
+        <label className="field-label">
+          {ar ? "اسم الصفحة" : "Page name"}
+          <input autoFocus className="input" value={name} onChange={(event) => setName(event.target.value)} placeholder={ar ? "مثال: روتين الصباح" : "e.g. Morning routine"} />
+        </label>
+        <Button className="w-full" type="submit"><Plus className="size-4" />{ar ? "إنشاء الصفحة" : "Create page"}</Button>
+      </form>
+    </Modal>
+  );
 }
 
 function Shell({ initialView }: { initialView: View }) {

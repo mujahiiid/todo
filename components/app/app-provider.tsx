@@ -14,7 +14,7 @@ type Context = {
   pauseSync: () => void;
   resumeSync: () => void;
   switchAccount: () => Promise<boolean>;
-  addPage: (template: "blank" | "daily" | "habit", name: string) => string;
+  addPage: (name: string) => string;
   updatePage: (id: string, patch: Partial<RoutinePage>) => void; deletePage: (id: string) => void; duplicatePage: (id: string) => void;
   reorderPages: (active: string, over: string) => void; addBlock: (pageId: string, block: RoutineBlock) => void;
   updateBlock: (pageId: string, blockId: string, patch: Partial<RoutineBlock>) => void; deleteBlock: (pageId: string, blockId: string) => void;
@@ -174,10 +174,12 @@ export function AppProvider({ children, demo = false }: { children: React.ReactN
     return () => window.clearTimeout(timer);
   }, [demo, hydrated, state]);
 
-  const addPage = useCallback((template: "blank" | "daily" | "habit", name: string) => {
-    const id = uid("page"); const created = new Date().toISOString();
-    const blocks: RoutineBlock[] = template === "blank" ? [] : [{ id: uid("block"), pageId: id, type: "section", position: 0, config: { text: template === "daily" ? "Daily routine" : "Habit tracker" }, createdAt: created, updatedAt: created }];
-    setState((current) => ({ ...current, pages: [...current.pages, { id, name, icon: template === "habit" ? "Target" : "NotebookTabs", color: "#bef264", position: current.pages.length, blocks }] }));
+  const addPage = useCallback((name: string) => {
+    const id = uid("page");
+    setState((current) => ({
+      ...current,
+      pages: [...current.pages, { id, name, icon: "NotebookTabs", color: "#bef264", position: current.pages.length, blocks: [] }],
+    }));
     return id;
   }, []);
   const updatePage = useCallback((id: string, patch: Partial<RoutinePage>) => setState((s) => ({ ...s, pages: s.pages.map((p) => p.id === id ? { ...p, ...patch } : p) })), []);
