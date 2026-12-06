@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BarChart3, CalendarDays, Copy, Ellipsis, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, X } from "lucide-react";
+import { BarChart3, CalendarDays, Copy, Ellipsis, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRoutine } from "@/components/app/app-provider";
@@ -31,9 +31,21 @@ function PageItem({ id, name, icon, active, actionsLabel, dragLabel, onSelect, o
 }
 
 export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: string; selectedPage?: string; onNavigate: (view: string, pageId?: string) => void; onNewPage: () => void }) {
-  const { state, reorderPages, updatePage, duplicatePage, deletePage } = useRoutine();
+  const { state, demo, syncInfo, reorderPages, updatePage, duplicatePage, deletePage } = useRoutine();
   const t = dictionary(state.settings.locale);
   const ar = state.settings.locale === "ar";
+  const accountName = demo ? "" : state.settings.todayAppearance?.name.trim() || syncInfo.email || "";
+  const profileLabel = accountName || (demo ? (ar ? "مساحة تجريبية" : "Demo workspace") : (ar ? "حساب زائر" : "Guest account"));
+  const initial = Array.from(accountName)[0]?.toLocaleUpperCase(state.settings.locale);
+  const syncLabels = {
+    checking: ar ? "جارٍ التحقق من الحساب…" : "Checking account…",
+    guest: ar ? "اربط بريدك للمزامنة" : "Connect email to sync",
+    connected: ar ? "الحساب متصل" : "Account connected",
+    local: ar ? "حفظ محلي" : "Saved locally",
+    error: ar ? "المزامنة تحتاج مراجعة" : "Sync needs attention",
+    paused: ar ? "المزامنة متوقفة" : "Sync paused",
+  };
+  const profileStatus = demo ? (ar ? "بيانات تجريبية" : "Sample data") : syncLabels[syncInfo.status];
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState<{ page: RoutinePage; left: number; top: number } | null>(null);
   const [dialog, setDialog] = useState<{ page: RoutinePage; action: "rename" | "delete" } | null>(null);
@@ -110,7 +122,17 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
       </DndContext>
     </div>
     <button onClick={() => navigate("settings")} className={cn("nav-item mt-3", view === "settings" && "nav-active")}><Settings className="size-4" />{t.settings}</button>
-    <div className="mt-3 flex items-center gap-3 border-t border-ink/[.06] px-2 pt-4"><div className="grid size-9 place-items-center rounded-full bg-hover-surface text-xs font-semibold text-secondary">Y</div><div className="min-w-0"><div className="truncate text-sm text-secondary">Your space</div><div className="truncate text-[11px] text-subtle">Local demo · sync ready</div></div></div>
+    <div className="mt-3 border-t border-ink/[.06] pt-3">
+      <button type="button" onClick={() => navigate("settings")} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-accent-ink">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-hover-surface text-xs font-semibold text-secondary">
+          {initial || <UserRound className="size-4" />}
+        </span>
+        <span className="min-w-0">
+          <bdi title={profileLabel} className="block truncate text-sm font-medium text-foreground">{profileLabel}</bdi>
+          <span className={cn("block text-xs text-subtle", !demo && syncInfo.status === "error" && "text-danger-ink")}>{profileStatus}</span>
+        </span>
+      </button>
+    </div>
   </aside>;
   return <>
     <button ref={navigationTrigger} type="button" className="fixed start-3 top-3 z-30 grid size-10 place-items-center rounded-xl border border-ink/15 bg-raised/85 text-foreground shadow-md backdrop-blur-sm hover:bg-hover-surface focus-visible:outline-2 focus-visible:outline-lime-300" onClick={() => setOpen(true)} aria-label={ar ? "فتح القائمة" : "Open menu"} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? "ritual-navigation" : undefined}><Menu className="size-5" /></button>
