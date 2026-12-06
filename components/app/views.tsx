@@ -27,16 +27,42 @@ export function TodayView() {
   const groups = state.pages.map((page) => ({ page, entries: pageTasks(page.blocks).flatMap((task) => isTaskDue(task.frequency, today) ? task.slots.map((slot) => ({ task, slot })) : []) })).filter((group) => group.entries.length);
   const habitCount = new Set(groups.flatMap(({ entries }) => entries.map(({ task }) => task.id))).size;
   return <main className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
-    <header className="mb-8 space-y-4">
+    <header className="mb-5 space-y-2">
       <h1 className="text-3xl font-semibold tracking-tight text-white">{t.today}</h1>
       {demo && <p className="text-sm text-zinc-400">Demo workspace · Changes last until you close or reload this page.</p>}
-      <TodayCover appearance={appearance} locale={state.settings.locale} date={format(today, "EEEE, d MMMM")} habitCount={habitCount} onEdit={hydrated ? () => setEditCover(true) : undefined} />
     </header>
     {editCover && <CoverEditor value={appearance} locale={state.settings.locale} habitCount={habitCount} onClose={() => setEditCover(false)} onSave={(todayAppearance) => {
       updateSettings({ todayAppearance });
       setEditCover(false);
     }} />}
-    <div className="space-y-10">{groups.length ? groups.map(({ page, entries }) => <section key={page.id}><div className="mb-3 flex items-center gap-3"><span className="size-2 rounded-full" style={{ background: page.color }} /><h2 className="text-sm font-semibold text-zinc-300">{page.name}</h2><span className="text-xs text-zinc-700">{entries.length}</span></div><div className="divide-y divide-white/[.06] border-y border-white/[.06]">{entries.map(({ task, slot }) => { const status = state.logs.find((log) => log.taskId === task.id && log.date === dateKey(today) && log.slotId === slot.id)?.status ?? "pending"; return <div key={`${task.id}-${slot.id}`} className="flex min-h-[68px] items-center gap-4 px-1"><StatusButton status={status} onChange={(next) => setStatus(task.id, dateKey(today), slot.id, next)} label={task.title} /><div className="min-w-0 flex-1"><div className="text-[15px] text-zinc-200">{task.title}</div><div className="mt-0.5 text-xs text-zinc-600">{slot.label ?? "Scheduled"}</div></div><time className="font-mono text-sm text-zinc-500">{slot.time}</time></div>; })}</div></section>) : <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center text-zinc-600">{t.emptyToday}</div>}</div>
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191b1f]">
+      <TodayCover appearance={appearance} locale={state.settings.locale} date={format(today, "EEEE, d MMMM")} habitCount={habitCount} onEdit={hydrated ? () => setEditCover(true) : undefined} />
+      <section className="space-y-5 px-5 pb-5 sm:px-8 sm:pb-8">
+        <h2 className="text-xl font-semibold tracking-tight text-white">{state.settings.locale === "ar" ? "عادات اليوم" : "Today’s habits"}</h2>
+        {groups.length ? groups.map(({ page, entries }) => (
+          <section key={page.id}>
+            <h3 className="flex items-center gap-2 pb-2 text-sm font-medium text-zinc-400">
+              <span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: page.color }} />
+              {page.name}
+            </h3>
+            <div className="divide-y divide-white/10">
+              {entries.map(({ task, slot }) => {
+                const day = dateKey(today);
+                const status = state.logs.find((log) => log.taskId === task.id && log.date === day && log.slotId === slot.id)?.status ?? "pending";
+                return <div key={`${task.id}-${slot.id}`} className="flex min-h-14 items-center gap-3">
+                  <StatusButton status={status} onChange={(next) => setStatus(task.id, day, slot.id, next)} label={task.title} />
+                  <div className="min-w-0 flex-1">
+                    <div className="break-words text-sm text-zinc-100">{task.title}</div>
+                    {slot.label && <div className="mt-0.5 text-xs text-zinc-400">{slot.label}</div>}
+                  </div>
+                  <time className="font-mono text-xs text-zinc-400">{slot.time}</time>
+                </div>;
+              })}
+            </div>
+          </section>
+        )) : <p className="pb-3 text-sm text-zinc-400">{t.emptyToday}</p>}
+      </section>
+    </div>
   </main>;
 }
 

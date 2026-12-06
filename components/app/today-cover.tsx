@@ -67,8 +67,9 @@ export function TodayCover({ appearance, locale, date, habitCount, onEdit, previ
 
   return (
     <section className={cn(
-      "relative isolate flex w-full flex-col justify-end overflow-hidden rounded-2xl border border-white/10 bg-[#151719]",
-      preview === "desktop" ? "aspect-3/1" : preview === "mobile" ? "aspect-16/10" : "aspect-16/10 sm:aspect-3/1",
+      "relative isolate flex w-full flex-col justify-end overflow-hidden bg-[#191b1f]",
+      preview && "rounded-lg",
+      preview === "desktop" ? "aspect-[2.2]" : preview === "mobile" ? "aspect-[1.25]" : "aspect-[1.25] sm:aspect-[2.2]",
     )}>
       <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_top_right,#526141_0%,#222e28_45%,#161a19_75%)]" />
       {photo && (
@@ -78,7 +79,7 @@ export function TodayCover({ appearance, locale, date, habitCount, onEdit, previ
         }} />
       )}
       <div aria-hidden="true" className="absolute inset-0 -z-10" style={{
-        backgroundImage: `linear-gradient(to top, rgba(8,9,10,.94), rgba(8,9,10,${shade}) 31%, rgba(8,9,10,.08) 80%)`,
+        backgroundImage: `linear-gradient(to top, #191b1f 0%, rgba(25,27,31,${shade}) 28%, rgba(8,9,10,.06) 76%)`,
       }} />
       {onEdit && (
         <Button type="button" size="sm" variant="outline" onClick={onEdit} className="absolute end-3 top-3 bg-black/60 text-white backdrop-blur-sm">
