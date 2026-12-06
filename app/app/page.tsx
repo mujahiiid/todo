@@ -1,3 +1,6 @@
 import { RoutineApp } from "@/components/app/routine-app";
 
-export default function AppPage() { return <RoutineApp />; }
+export default async function AppPage({ searchParams }: PageProps<"/app">) {
+  const { view } = await searchParams;
+  return <RoutineApp initialView={view === "settings" ? "settings" : "today"} />;
+}

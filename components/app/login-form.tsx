@@ -5,17 +5,15 @@ import Link from "next/link";
 import { ArrowLeft, Check, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { parseStoredSnapshot } from "@/lib/state-storage";
+import { accountStorageKey, legacyStorageKey, parseStoredSnapshot, pendingMergeKey } from "@/lib/state-storage";
+import type { AuthError } from "@supabase/supabase-js";
 
-const storageKey = "ritual-app-v1";
-const pendingAccountMergeKey = "ritual-pending-account-merge-v1";
-
-function readableAuthError(error: Error) {
+function readableAuthError(error: AuthError) {
   const details = `${error.name} ${error.message}`.toLowerCase();
-  if (details.includes("over_email_send_rate_limit") || details.includes("email rate limit")) {
-    return "Supabase’s built-in email sender is limited to 2 emails per hour for this whole project. Wait for the limit to reset, or configure custom SMTP.";
+  if (error.code === "over_email_send_rate_limit" || details.includes("email rate limit")) {
+    return "The email sending limit was reached. Check your inbox for the latest link or try again later.";
   }
-  if (details.includes("email_address_not_authorized") || details.includes("email address not authorized")) {
+  if (error.code === "email_address_not_authorized" || details.includes("email address not authorized")) {
     return "Supabase’s built-in email sender only sends to project team members. Configure custom SMTP to send links to other addresses.";
   }
   return error.message;
@@ -39,49 +37,57 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
       return;
     }
 
-    const emailRedirectTo = `${window.location.origin}/auth/callback`;
-    const { data: { session } } = await supabase.auth.getSession();
-    let requestError: Error | null = null;
+    try {
+      await requestLink(supabase);
+    } catch {
+      setError("Could not request a link. Check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
+  }
 
+  async function requestLink(supabase: NonNullable<ReturnType<typeof createClient>>) {
+    const emailRedirectTo = `${window.location.origin}/auth/callback`;
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) {
+      setError(readableAuthError(sessionError));
+      return;
+    }
+    const address = email.trim().toLowerCase();
+    let requestError: AuthError | null;
     if (session?.user.is_anonymous) {
-      const { error: linkError } = await supabase.auth.updateUser({ email: email.trim() }, { emailRedirectTo });
+      const { error: linkError } = await supabase.auth.updateUser({ email: address }, { emailRedirectTo });
       if (!linkError) {
-        setSentTo(email.trim());
-        setSending(false);
+        setSentTo(address);
         return;
       }
 
-      const emailAlreadyInUse = /already|registered|exists/i.test(linkError.message);
-      const linkingUnavailable = /manual.*link|linking.*disabled|identity.*disabled/i.test(linkError.message);
+      const emailAlreadyInUse = linkError.code === "email_exists" || linkError.code === "user_already_exists" || /already|registered|exists/i.test(linkError.message);
+      const linkingUnavailable = linkError.code === "manual_linking_disabled" || /manual.*link|linking.*disabled|identity.*disabled/i.test(linkError.message);
       if (emailAlreadyInUse || linkingUnavailable) {
-        const currentState = parseStoredSnapshot(localStorage.getItem(storageKey));
-        if (currentState) localStorage.setItem(pendingAccountMergeKey, JSON.stringify(currentState));
+        const currentState = parseStoredSnapshot(localStorage.getItem(accountStorageKey(session.user.id)))
+          ?? parseStoredSnapshot(localStorage.getItem(legacyStorageKey));
         const { error: signInError } = await supabase.auth.signInWithOtp({
-          email: email.trim(),
+          email: address,
           options: { emailRedirectTo, shouldCreateUser: !emailAlreadyInUse },
         });
-        if (signInError) {
-          localStorage.removeItem(pendingAccountMergeKey);
-          requestError = signInError;
-        } else {
-          setSentTo(email.trim());
-          setSending(false);
-          return;
+        if (!signInError && currentState && (currentState.state.pages.length || currentState.state.logs.length)) {
+          localStorage.setItem(pendingMergeKey(address), JSON.stringify(currentState));
         }
+        requestError = signInError;
       } else {
         requestError = linkError;
       }
     } else {
       const { error: signInError } = await supabase.auth.signInWithOtp({
-        email: email.trim(),
+        email: address,
         options: { emailRedirectTo },
       });
       requestError = signInError;
     }
 
     if (requestError) setError(readableAuthError(requestError));
-    else setSentTo(email.trim());
-    setSending(false);
+    else setSentTo(address);
   }
 
   return (
@@ -96,8 +102,8 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
             <>
               <div className="mb-4 grid size-10 place-items-center rounded-full bg-lime-300/10 text-lime-300"><Check className="size-5" /></div>
               <h1 className="text-2xl font-semibold">Check your email</h1>
-              <p className="mt-3 text-sm leading-6 text-zinc-400">We sent a sign-in link to <span className="text-zinc-200">{sentTo}</span>. Open it on this device to connect your Ritual data.</p>
-              <button type="button" onClick={() => setSentTo(null)} className="mt-6 text-sm text-lime-300 hover:text-lime-200">Use another email</button>
+              <p role="status" className="mt-3 text-sm leading-6 text-zinc-400">We sent a link to <span className="text-zinc-200">{sentTo}</span>. Open the newest link in the same browser where you requested it.</p>
+              <button type="button" onClick={() => setSentTo(null)} className="mt-6 text-sm text-lime-300 hover:text-lime-200">Back to email entry</button>
             </>
           ) : (
             <>

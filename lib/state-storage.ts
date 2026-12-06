@@ -1,5 +1,9 @@
 import type { AppState, CompletionLog, RoutinePage } from "@/lib/types";
 
+export const legacyStorageKey = "ritual-app-v1";
+export const accountStorageKey = (userId: string) => `ritual-account-v1:${userId}`;
+export const pendingMergeKey = (email: string) => `ritual-email-import-v2:${email.trim().toLowerCase()}`;
+
 export interface StateSnapshot {
   version: 2;
   updatedAt: string;

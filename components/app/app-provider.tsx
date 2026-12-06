@@ -6,7 +6,7 @@ import { demoState } from "@/lib/demo-data";
 import type { AppState, CompletionLog, RoutineBlock, RoutinePage, TaskStatus, UserSettings } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { createSnapshot, isAppState, mergeAppStates, newestSnapshot, parseStoredSnapshot, type StateSnapshot } from "@/lib/state-storage";
+import { accountStorageKey, createSnapshot, isAppState, legacyStorageKey, mergeAppStates, newestSnapshot, parseStoredSnapshot, pendingMergeKey } from "@/lib/state-storage";
 
 type Context = {
   state: AppState; hydrated: boolean;
@@ -21,30 +21,37 @@ type Context = {
 };
 
 const AppContext = createContext<Context | null>(null);
-const storageKey = "ritual-app-v1";
-const pendingAccountMergeKey = "ritual-pending-account-merge-v1";
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(demoState);
   const [hydrated, setHydrated] = useState(false);
   const [syncInfo, setSyncInfo] = useState<Context["syncInfo"]>({ status: "checking", email: null, message: null });
   const syncUserId = useRef<string | null>(null);
+  const localKey = useRef(legacyStorageKey);
+  const loadedState = useRef<AppState | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(async () => {
-      const local = parseStoredSnapshot(localStorage.getItem(storageKey));
-      const pendingAccountMerge = parseStoredSnapshot(localStorage.getItem(pendingAccountMergeKey));
-      let selected: StateSnapshot | null = local;
+      const legacy = parseStoredSnapshot(localStorage.getItem(legacyStorageKey));
+      let selected = legacy;
       const supabase = createClient();
       if (!supabase) setSyncInfo({ status: "local", email: null, message: null });
       if (supabase) try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
         const { data: { user }, error: authError } = session
           ? await supabase.auth.getUser()
           : await supabase.auth.signInAnonymously();
         if (authError) console.error("[Ritual sync] Could not read the authenticated user", authError.message);
         if (user) {
-          syncUserId.current = user.id;
-          setSyncInfo({ status: user.is_anonymous ? "guest" : "connected", email: user.email ?? null, message: authError ? "Could not verify the account session." : null });
+          const storageKey = accountStorageKey(user.id);
+          localKey.current = storageKey;
+          const local = parseStoredSnapshot(localStorage.getItem(storageKey));
+          selected = local;
+          const email = !user.is_anonymous && user.email_confirmed_at ? user.email ?? null : null;
+          const importKey = email ? pendingMergeKey(email) : null;
+          const pendingAccountMerge = importKey ? parseStoredSnapshot(localStorage.getItem(importKey)) : null;
+          const accountStatus = email ? "connected" : "guest";
+          setSyncInfo({ status: accountStatus, email, message: null });
           const { data, error } = await supabase.from("user_app_states").select("state,updated_at").eq("user_id", user.id).maybeSingle();
           if (error) {
             console.error("[Ritual sync] Could not load cloud data", error.message);
@@ -55,18 +62,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             const emptyState: AppState = { ...demoState, pages: [], logs: [], settings: { ...demoState.settings, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" } };
             selected = createSnapshot(emptyState);
           }
-          if (pendingAccountMerge && !error) {
-            selected = createSnapshot(mergeAppStates(pendingAccountMerge.state, remote?.state ?? selected.state));
-          } else {
-            selected = newestSnapshot(local, remote) ?? selected;
-          }
-          if (!error && (pendingAccountMerge || !remote || selected.updatedAt !== remote.updatedAt)) {
+          const base = newestSnapshot(remote, local) ?? (user.is_anonymous && !error ? legacy : null) ?? selected;
+          selected = pendingAccountMerge && !error
+            ? createSnapshot(mergeAppStates(pendingAccountMerge.state, base.state))
+            : base;
+          if (!error) syncUserId.current = user.id;
+          if (!error && (pendingAccountMerge || (!remote && (local || (user.is_anonymous && legacy))) || (remote && selected !== remote))) {
             const { error: saveError } = await supabase.from("user_app_states").upsert({ user_id: user.id, state: selected.state, updated_at: selected.updatedAt });
             if (saveError) {
               console.error("[Ritual sync] Could not reconcile cloud data", saveError.message);
               setSyncInfo((current) => ({ ...current, status: "error", message: "Could not save merged habits to the cloud." }));
             } else {
-              if (pendingAccountMerge) localStorage.removeItem(pendingAccountMergeKey);
+              if (importKey && pendingAccountMerge) localStorage.removeItem(importKey);
               setSyncInfo((current) => ({ ...current, message: null }));
             }
           }
@@ -78,15 +85,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSyncInfo({ status: "error", email: null, message: "Could not connect to cloud sync. Reload and try again." });
       }
       selected ??= createSnapshot(demoState);
-      localStorage.setItem(storageKey, JSON.stringify(selected));
+      if (syncUserId.current) localStorage.setItem(localKey.current, JSON.stringify(selected));
+      loadedState.current = selected.state;
       setState(selected.state); setHydrated(true);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || loadedState.current === state) return;
     const snapshot = createSnapshot(state);
-    localStorage.setItem(storageKey, JSON.stringify(snapshot));
+    localStorage.setItem(localKey.current, JSON.stringify(snapshot));
     if (!syncUserId.current) return;
     const timer = window.setTimeout(async () => {
       const supabase = createClient();
@@ -95,7 +103,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (error) {
         console.error("[Ritual sync] Could not save cloud data", error.message);
         setSyncInfo((current) => ({ ...current, status: "error", message: "Changes are saved on this device but could not sync to the cloud." }));
-      } else setSyncInfo((current) => ({ ...current, message: null }));
+      } else setSyncInfo((current) => ({ ...current, status: current.email ? "connected" : "guest", message: null }));
     }, 300);
     return () => window.clearTimeout(timer);
   }, [hydrated, state]);

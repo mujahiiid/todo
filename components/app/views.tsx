@@ -58,7 +58,7 @@ export function HistoryView() {
 }
 
 export function SettingsView() {
-  const { state, syncInfo, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
+  const { state, hydrated, syncInfo, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
   const requestNotifications = async () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
     const permission = await Notification.requestPermission(); updateSettings({ notifications: permission === "granted" });
@@ -66,6 +66,33 @@ export function SettingsView() {
     const registration = await navigator.serviceWorker.ready; const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKey(publicKey) });
     await fetch("/api/push/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription.toJSON()) });
   };
-  const connected = syncInfo.status === "connected" || (syncInfo.status === "error" && syncInfo.email !== null);
-  return <main className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12"><h1 className="text-4xl font-semibold tracking-tight text-white">{t.settings}</h1><div className="mt-10 space-y-10"><section><h2 className="settings-title"><Globe2 className="size-4" />{t.accountSync}</h2><div className="rounded-2xl border border-white/[.07] p-5"><div className="flex items-center gap-2 text-sm font-medium text-zinc-200"><span className={`size-2 rounded-full ${connected ? "bg-lime-300" : syncInfo.status === "error" ? "bg-red-300" : "bg-zinc-500"}`} />{syncInfo.status === "checking" ? t.checkingAccount : connected ? `${t.signedInAs} ${syncInfo.email}` : syncInfo.status === "guest" ? t.guestSession : syncInfo.status === "local" ? t.localOnly : t.guestSession}</div>{syncInfo.message && <p role="alert" className="mt-3 text-sm text-red-300">{syncInfo.message}</p>}{connected && !syncInfo.message && state.pages.length === 0 && <p className="mt-3 text-sm leading-6 text-amber-200">{t.noHabitsForAccount}</p>}{connected && !syncInfo.message && state.pages.length > 0 && <p className="mt-3 text-sm text-zinc-500">{t.syncOn}</p>}{syncInfo.status !== "connected" && <Link href="/login" className="mt-4 inline-flex min-h-10 items-center justify-center rounded-xl bg-lime-300 px-4 py-2 text-sm font-medium text-zinc-950 transition hover:bg-lime-200">Connect with email</Link>}</div></section><section><h2 className="settings-title"><Globe2 className="size-4" />Locale & time</h2><div className="settings-list"><label><span>{t.language}</span><select value={state.settings.locale} onChange={(e) => updateSettings({ locale: e.target.value as "en" | "ar" })}><option value="en">English</option><option value="ar">العربية</option></select></label><label><span>{t.timezone}</span><input value={state.settings.timezone} onChange={(e) => updateSettings({ timezone: e.target.value })} /></label><label><span>{t.weekStarts}</span><select value={state.settings.weekStartsOn} onChange={(e) => updateSettings({ weekStartsOn: Number(e.target.value) })}><option value={6}>Saturday</option><option value={0}>Sunday</option><option value={1}>Monday</option></select></label></div></section><section><h2 className="settings-title"><Moon className="size-4" />Appearance</h2><div className="settings-list"><label><span>{t.theme}</span><select value={state.settings.theme} onChange={(e) => updateSettings({ theme: e.target.value as "system" | "light" | "dark" })}><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label></div></section><section><h2 className="settings-title"><Bell className="size-4" />Notifications</h2><div className="rounded-2xl border border-white/[.07] p-5"><div className="flex items-start gap-4"><div className="grid size-10 shrink-0 place-items-center rounded-full bg-lime-300/10 text-lime-300"><Bell className="size-4" /></div><div className="flex-1"><div className="text-sm font-medium text-zinc-200">Gentle reminders</div><p className="mt-1 text-sm leading-6 text-zinc-600">{t.enableReminders}</p></div><Button size="sm" variant={state.settings.notifications ? "outline" : "default"} onClick={requestNotifications}>{state.settings.notifications ? "Enabled" : t.enable}</Button></div></div></section><section><h2 className="settings-title"><Sparkles className="size-4" />Weekly reports</h2><div className="settings-list"><label><span>Prepare weekly reports</span><input type="checkbox" checked={state.settings.automaticReports} onChange={(e) => updateSettings({ automaticReports: e.target.checked })} className="accent-lime-300" /></label></div></section></div></main>;
+  const connected = syncInfo.email !== null;
+  const arabic = state.settings.locale === "ar";
+  return <main className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
+    <h1 className="text-4xl font-semibold tracking-tight text-white">{t.settings}</h1>
+    <div className="mt-10 space-y-10">
+      <section>
+        <h2 className="settings-title"><Globe2 className="size-4" />{t.accountSync}</h2>
+        <div className="rounded-2xl border border-white/[.07] p-5">
+          <p role="status" className="text-sm font-medium text-zinc-200">
+            {!hydrated ? t.checkingAccount : connected ? <>{t.signedInAs} <bdi className="break-all">{syncInfo.email}</bdi></> : syncInfo.status === "local" ? t.localOnly : syncInfo.status === "guest" ? t.guestSession : null}
+          </p>
+          {hydrated && syncInfo.message && <p role="alert" className="mt-2 text-sm text-red-300">{syncInfo.message}</p>}
+          {hydrated && connected && !syncInfo.message && (
+            <p className="mt-2 text-sm text-zinc-400">{state.pages.some((page) => pageTasks(page.blocks).length) ? t.syncOn : t.noHabitsForAccount}</p>
+          )}
+          {hydrated && !connected && syncInfo.status !== "local" && (
+            <Link href="/login" className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-lime-300 px-4 text-sm font-medium text-zinc-950">
+              {arabic ? "اربط بريدك" : "Connect with email"}
+            </Link>
+          )}
+          {hydrated && (connected || syncInfo.status === "error") && (
+            // A full page load reconnects the account and fetches the latest cloud copy.
+            <a href="/app?view=settings" className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-white/10 px-4 text-sm">
+              {arabic ? "تحديث المزامنة" : "Refresh sync"}
+            </a>
+          )}
+        </div>
+      </section>
+      <section><h2 className="settings-title"><Globe2 className="size-4" />Locale & time</h2><div className="settings-list"><label><span>{t.language}</span><select value={state.settings.locale} onChange={(e) => updateSettings({ locale: e.target.value as "en" | "ar" })}><option value="en">English</option><option value="ar">العربية</option></select></label><label><span>{t.timezone}</span><input value={state.settings.timezone} onChange={(e) => updateSettings({ timezone: e.target.value })} /></label><label><span>{t.weekStarts}</span><select value={state.settings.weekStartsOn} onChange={(e) => updateSettings({ weekStartsOn: Number(e.target.value) })}><option value={6}>Saturday</option><option value={0}>Sunday</option><option value={1}>Monday</option></select></label></div></section><section><h2 className="settings-title"><Moon className="size-4" />Appearance</h2><div className="settings-list"><label><span>{t.theme}</span><select value={state.settings.theme} onChange={(e) => updateSettings({ theme: e.target.value as "system" | "light" | "dark" })}><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label></div></section><section><h2 className="settings-title"><Bell className="size-4" />Notifications</h2><div className="rounded-2xl border border-white/[.07] p-5"><div className="flex items-start gap-4"><div className="grid size-10 shrink-0 place-items-center rounded-full bg-lime-300/10 text-lime-300"><Bell className="size-4" /></div><div className="flex-1"><div className="text-sm font-medium text-zinc-200">Gentle reminders</div><p className="mt-1 text-sm leading-6 text-zinc-600">{t.enableReminders}</p></div><Button size="sm" variant={state.settings.notifications ? "outline" : "default"} onClick={requestNotifications}>{state.settings.notifications ? "Enabled" : t.enable}</Button></div></div></section><section><h2 className="settings-title"><Sparkles className="size-4" />Weekly reports</h2><div className="settings-list"><label><span>Prepare weekly reports</span><input type="checkbox" checked={state.settings.automaticReports} onChange={(e) => updateSettings({ automaticReports: e.target.checked })} className="accent-lime-300" /></label></div></section></div></main>;
 }
