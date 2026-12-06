@@ -35,3 +35,19 @@ export const demoState: AppState = {
     theme: "dark", notifications: false, weeklyReports: true, automaticReports: true, defaultPage: "today",
   },
 };
+
+export const portfolioDemoState: AppState = {
+  ...demoState,
+  pages: [{
+    id: "demo-routine", name: "Daily routine", icon: "Target", color: "#bef264", position: 0,
+    blocks: ["Read 10 pages", "Morning walk", "Plan tomorrow"].map((title, index) => {
+      const id = `demo-habit-${index}`;
+      return block("demo-routine", id, "task", index, {
+        task: {
+          id, title, frequency: { kind: "daily" },
+          slots: [{ id: `${id}-slot`, time: ["08:00", "09:00", "20:00"][index], reminder: false }],
+        },
+      });
+    }),
+  }],
+};

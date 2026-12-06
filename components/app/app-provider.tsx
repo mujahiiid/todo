@@ -2,14 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
-import { demoState } from "@/lib/demo-data";
+import { demoState, portfolioDemoState } from "@/lib/demo-data";
 import type { AppState, CompletionLog, RoutineBlock, RoutinePage, TaskStatus, UserSettings } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { accountStorageKey, createSnapshot, isAppState, legacyStorageKey, mergeAppStates, newestSnapshot, parseStoredSnapshot, pendingMergeKey } from "@/lib/state-storage";
 
 type Context = {
-  state: AppState; hydrated: boolean;
+  state: AppState; hydrated: boolean; demo: boolean;
   syncInfo: { status: "checking" | "guest" | "connected" | "local" | "error" | "paused"; email: string | null; message: string | null };
   pauseSync: () => void;
   resumeSync: () => void;
@@ -26,9 +26,9 @@ type Context = {
 const AppContext = createContext<Context | null>(null);
 const pausedSyncKey = "ritual-paused-sync-v1";
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AppState>(demoState);
-  const [hydrated, setHydrated] = useState(false);
+export function AppProvider({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
+  const [state, setState] = useState<AppState>(demo ? portfolioDemoState : demoState);
+  const [hydrated, setHydrated] = useState(demo);
   const [syncInfo, setSyncInfo] = useState<Context["syncInfo"]>({ status: "checking", email: null, message: null });
   const syncUserId = useRef<string | null>(null);
   const localKey = useRef(legacyStorageKey);
@@ -73,6 +73,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (demo) return;
     const timer = window.setTimeout(async () => {
       const pausedLocalKey = localStorage.getItem(pausedSyncKey);
       if (pausedLocalKey) {
@@ -144,9 +145,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setState(selected.state); setHydrated(true);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [demo]);
   useEffect(() => {
-    if (!hydrated || loadedState.current === state) return;
+    if (demo || !hydrated || loadedState.current === state) return;
     const snapshot = createSnapshot(state);
     localStorage.setItem(localKey.current, JSON.stringify(snapshot));
     if (!syncUserId.current) return;
@@ -166,7 +167,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else setSyncInfo((current) => ({ ...current, status: current.email ? "connected" : "guest", message: null }));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [hydrated, state]);
+  }, [demo, hydrated, state]);
 
   const addPage = useCallback((template: "blank" | "daily" | "habit", name: string) => {
     const id = uid("page"); const created = new Date().toISOString();
@@ -184,7 +185,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const reorderBlocks = useCallback((pageId: string, active: string, over: string) => setState((s) => ({ ...s, pages: s.pages.map((p) => { if (p.id !== pageId) return p; const oldIndex = p.blocks.findIndex((b) => b.id === active); const newIndex = p.blocks.findIndex((b) => b.id === over); return { ...p, blocks: arrayMove(p.blocks, oldIndex, newIndex).map((b, position) => ({ ...b, position })) }; }) })), []);
   const setStatus = useCallback((taskId: string, date: string, slotId: string, status: TaskStatus) => setState((s) => { const other = s.logs.filter((log) => !(log.taskId === taskId && log.date === date && log.slotId === slotId)); const log: CompletionLog = { taskId, date, slotId, status, completedAt: status === "completed" ? new Date().toISOString() : undefined }; return { ...s, logs: status === "pending" ? other : [...other, log] }; }), []);
   const updateSettings = useCallback((patch: Partial<UserSettings>) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })), []);
-  const value = useMemo(() => ({ state, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
+  const value = useMemo(() => ({ state, hydrated, demo, syncInfo, pauseSync, resumeSync, switchAccount, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings }), [state, hydrated, demo, syncInfo, pauseSync, resumeSync, switchAccount, addPage, updatePage, deletePage, duplicatePage, reorderPages, addBlock, updateBlock, deleteBlock, reorderBlocks, setStatus, updateSettings]);
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

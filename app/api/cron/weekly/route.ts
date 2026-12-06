@@ -26,7 +26,9 @@ export async function POST(request: Request) {
     for (const task of state.pages.flatMap((page) => pageTasks(page.blocks))) for (const day of dates) if (isTaskDue(task.frequency, day)) for (const slot of task.slots) { const status = state.logs.find((log) => log.taskId === task.id && log.slotId === slot.id && log.date === dateKey(day))?.status ?? "pending"; if (status === "completed") completed += 1; else if (status === "missed") missed += 1; else pending += 1; }
     const total = completed + missed + pending;
     const streaks = Object.fromEntries(state.pages.flatMap((page) => pageTasks(page.blocks).map((task) => [task.id, { title: task.title, days: currentTaskStreak(task, state.logs, end, false) }])));
-    const { error: archiveError } = await supabase.from("weekly_archives").upsert({ user_id: snapshot.user_id, week_start: dateKey(start), week_end: dateKey(end), snapshot: state, streaks, completed, missed, pending, completion_rate: total ? Math.round(completed / total * 10_000) / 100 : 0, report_available: true }, { onConflict: "user_id,week_start", ignoreDuplicates: true });
+    const archivedState = { ...state, settings: { ...state.settings } };
+    delete archivedState.settings.todayAppearance;
+    const { error: archiveError } = await supabase.from("weekly_archives").upsert({ user_id: snapshot.user_id, week_start: dateKey(start), week_end: dateKey(end), snapshot: archivedState, streaks, completed, missed, pending, completion_rate: total ? Math.round(completed / total * 10_000) / 100 : 0, report_available: true }, { onConflict: "user_id,week_start", ignoreDuplicates: true });
     if (!archiveError) archived += 1;
   }
   return NextResponse.json({ ok: true, archived });

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { StatusButton } from "@/components/app/status-button";
+import { CoverEditor, TodayCover, defaultAppearance } from "@/components/app/today-cover";
 import { useRoutine } from "@/components/app/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { dictionary } from "@/lib/i18n";
@@ -18,9 +19,23 @@ function vapidKey(value: string) {
 }
 
 export function TodayView() {
-  const { state, setStatus } = useRoutine(); const t = dictionary(state.settings.locale); const today = new Date();
+  const { state, hydrated, demo, setStatus, updateSettings } = useRoutine();
+  const [editCover, setEditCover] = useState(false);
+  const t = dictionary(state.settings.locale);
+  const today = new Date();
+  const appearance = state.settings.todayAppearance ?? defaultAppearance;
   const groups = state.pages.map((page) => ({ page, entries: pageTasks(page.blocks).flatMap((task) => isTaskDue(task.frequency, today) ? task.slots.map((slot) => ({ task, slot })) : []) })).filter((group) => group.entries.length);
-  return <main className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12"><header className="mb-10"><div className="text-sm font-medium text-lime-300">{format(today, "EEEE, d MMMM")}</div><h1 className="mt-2 text-4xl font-semibold tracking-[-.035em] text-white sm:text-5xl">{t.today}</h1><p className="mt-3 text-zinc-600">A calm view of everything that needs your attention.</p></header>
+  const habitCount = new Set(groups.flatMap(({ entries }) => entries.map(({ task }) => task.id))).size;
+  return <main className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
+    <header className="mb-8 space-y-4">
+      <h1 className="text-3xl font-semibold tracking-tight text-white">{t.today}</h1>
+      {demo && <p className="text-sm text-zinc-400">Demo workspace · Changes last until you close or reload this page.</p>}
+      <TodayCover appearance={appearance} locale={state.settings.locale} date={format(today, "EEEE, d MMMM")} habitCount={habitCount} onEdit={hydrated ? () => setEditCover(true) : undefined} />
+    </header>
+    {editCover && <CoverEditor value={appearance} locale={state.settings.locale} habitCount={habitCount} onClose={() => setEditCover(false)} onSave={(todayAppearance) => {
+      updateSettings({ todayAppearance });
+      setEditCover(false);
+    }} />}
     <div className="space-y-10">{groups.length ? groups.map(({ page, entries }) => <section key={page.id}><div className="mb-3 flex items-center gap-3"><span className="size-2 rounded-full" style={{ background: page.color }} /><h2 className="text-sm font-semibold text-zinc-300">{page.name}</h2><span className="text-xs text-zinc-700">{entries.length}</span></div><div className="divide-y divide-white/[.06] border-y border-white/[.06]">{entries.map(({ task, slot }) => { const status = state.logs.find((log) => log.taskId === task.id && log.date === dateKey(today) && log.slotId === slot.id)?.status ?? "pending"; return <div key={`${task.id}-${slot.id}`} className="flex min-h-[68px] items-center gap-4 px-1"><StatusButton status={status} onChange={(next) => setStatus(task.id, dateKey(today), slot.id, next)} label={task.title} /><div className="min-w-0 flex-1"><div className="text-[15px] text-zinc-200">{task.title}</div><div className="mt-0.5 text-xs text-zinc-600">{slot.label ?? "Scheduled"}</div></div><time className="font-mono text-sm text-zinc-500">{slot.time}</time></div>; })}</div></section>) : <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center text-zinc-600">{t.emptyToday}</div>}</div>
   </main>;
 }
@@ -35,12 +50,13 @@ export function StatisticsView() {
 }
 
 export function HistoryView() {
-  const { state } = useRoutine(); const t = dictionary(state.settings.locale);
+  const { state, demo } = useRoutine(); const t = dictionary(state.settings.locale);
   const [archives, setArchives] = useState<{ week_start: string; week_end: string; completed: number; missed: number; pending: number; completion_rate: number; streaks: Record<string, { title: string; days: number }> }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (demo) return;
     let active = true;
     void Promise.resolve().then(async () => {
       const supabase = createClient();
@@ -52,15 +68,24 @@ export function HistoryView() {
       setLoading(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [demo]);
+
+  if (demo) return <main className="mx-auto w-full max-w-[820px] px-5 pt-20 sm:px-8 lg:pt-12">
+    <h1 className="text-3xl font-semibold text-white">{t.history}</h1>
+    <p className="mt-3 text-sm text-zinc-400">Weekly archives are available in your personal workspace.</p>
+  </main>;
 
   return <main className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12"><h1 className="text-4xl font-semibold tracking-tight text-white">{t.history}</h1><p className="mt-3 text-zinc-600">Archived weeks and saved habit streaks.</p>{loading ? <p className="mt-10 text-sm text-zinc-600">Loading saved weeks…</p> : error ? <p role="alert" className="mt-10 text-sm text-red-300">Could not load archived weeks. Refresh to try again.</p> : archives.length === 0 ? <p className="mt-10 rounded-2xl border border-dashed border-white/10 p-8 text-sm text-zinc-600">No weeks have been archived yet. Completed weeks are saved automatically.</p> : <div className="mt-10 divide-y divide-white/[.07] border-y border-white/[.07]">{archives.map((archive) => { const start = parseISO(archive.week_start); const end = parseISO(archive.week_end); const streaks = Object.values(archive.streaks ?? {}); return <section key={archive.week_start} className="py-5"><div className="flex flex-wrap items-center gap-4"><div className="min-w-[180px] flex-1"><div className="text-sm font-medium text-zinc-200">{format(start, "d MMM")} – {format(end, "d MMM yyyy")}</div><div className="mt-1 text-xs text-zinc-600">{archive.completion_rate}% completed · {archive.completed} done · {archive.missed} missed</div></div><div className="h-1.5 w-28 overflow-hidden rounded-full bg-white/[.06]"><div className="h-full rounded-full bg-lime-300" style={{ width: `${Math.max(0, Math.min(100, Number(archive.completion_rate)))}%` }} /></div><a href={`/api/reports?week=${archive.week_start}`} target="_blank" rel="noreferrer"><Button variant="ghost" size="sm"><Download className="size-4" />PDF</Button></a></div><div className="mt-4 flex flex-wrap gap-2">{streaks.length ? streaks.map((streak) => <span key={streak.title} className="rounded-full border border-white/[.07] px-3 py-1.5 text-xs text-zinc-400">{streak.title} · <strong className="text-white">{streak.days}d</strong></span>) : <span className="text-xs text-zinc-600">No habit streaks were recorded for this week.</span>}</div></section>; })}</div>}</main>;
 }
 
 export function SettingsView() {
-  const { state, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
+  const { state, demo, hydrated, syncInfo, pauseSync, resumeSync, switchAccount, updateSettings } = useRoutine(); const t = dictionary(state.settings.locale);
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState(false);
+  if (demo) return <main className="mx-auto w-full max-w-[720px] px-5 pt-20 sm:px-8 lg:pt-12">
+    <h1 className="text-3xl font-semibold text-white">{t.settings}</h1>
+    <p className="mt-3 text-sm text-zinc-400">Use Edit cover on the Today page to try personalization. Account settings are available in your personal workspace.</p>
+  </main>;
   const requestNotifications = async () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
     const permission = await Notification.requestPermission(); updateSettings({ notifications: permission === "granted" });

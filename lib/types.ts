@@ -53,7 +53,16 @@ export interface CompletionLog {
   completedAt?: string;
 }
 
+export interface TodayAppearance {
+  name: string;
+  photo: string | null;
+  focusX: number;
+  focusY: number;
+  shade: number;
+}
+
 export interface UserSettings {
+  todayAppearance?: TodayAppearance;
   locale: Locale;
   weekStartsOn: number;
   timezone: string;

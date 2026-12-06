@@ -25,6 +25,6 @@ function Shell({ initialView }: { initialView: View }) {
   return <div className="flex min-h-dvh bg-[#0a0a0b] text-zinc-100"><Sidebar view={view} selectedPage={selectedPage} onNavigate={navigate} onNewPage={() => setNewOpen(true)} /><div className="min-w-0 flex-1">{view === "today" && <TodayView />}{view === "stats" && <StatisticsView />}{view === "history" && <HistoryView />}{view === "settings" && <SettingsView />}{view === "page" && page && <><PageView page={page} /><div className="fixed bottom-4 end-4 hidden gap-2 sm:flex"><Button variant="outline" size="sm" onClick={() => { duplicatePage(page.id); toast.success("Page duplicated"); }}><Copy className="size-3.5" />Duplicate</Button><Button variant="danger" size="sm" onClick={() => { if (confirm(`Delete “${page.name}”? This cannot be undone.`)) { deletePage(page.id); setView("today"); toast.success("Page deleted"); } }}><Trash2 className="size-3.5" />Delete</Button></div></>}</div><NewPageModal open={newOpen} onClose={() => setNewOpen(false)} onCreated={(id) => { setSelectedPage(id); setView("page"); }} /><Toaster theme="dark" position="bottom-center" richColors /></div>;
 }
 
-export function RoutineApp({ initialView = "today" }: { initialView?: View }) {
-  return <AppProvider><Shell initialView={initialView} /></AppProvider>;
+export function RoutineApp({ initialView = "today", demo = false }: { initialView?: View; demo?: boolean }) {
+  return <AppProvider demo={demo}><Shell initialView={initialView} /></AppProvider>;
 }
