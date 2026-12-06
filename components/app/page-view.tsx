@@ -27,11 +27,29 @@ const taskSchema = z.object({
 }, { path: ["weekdays"], message: "Choose at least one day." });
 type TaskForm = z.infer<typeof taskSchema>;
 
-function SortableBlock({ block, children, onDelete }: { block: RoutineBlock; children: React.ReactNode; onDelete: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
-  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group relative", isDragging && "z-20 opacity-60")}>
-    <div className="absolute end-0 top-0 z-10 flex items-center rounded-lg bg-[#0a0a0b]/90 lg:-start-10 lg:end-auto lg:bg-transparent lg:opacity-0 lg:group-hover:opacity-100"><button className="cursor-grab touch-none p-2 text-zinc-600 hover:text-zinc-300" {...attributes} {...listeners} aria-label="Drag block"><GripVertical className="size-4" /></button><button className="p-2 text-zinc-700 hover:text-red-300" onClick={onDelete} aria-label="Delete block"><Trash2 className="size-3.5" /></button></div>{children}
-  </div>;
+function SortableBlock({ block, children, onDelete, onEdit }: {
+  block: RoutineBlock; children: React.ReactNode; onDelete: () => void; onEdit?: () => void;
+}) {
+  const { attributes, listeners, setActivatorNodeRef, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
+  const task = block.type === "task";
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn("relative flex min-h-11 items-center gap-1 rounded-xl border border-transparent px-1.5 sm:gap-2",
+        task && "min-h-16 border-white/10 bg-zinc-900/60",
+        isDragging && "z-20 border-lime-300/30 bg-zinc-800 shadow-lg")}>
+      <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label="Drag block" title="Drag to reorder"
+        className="grid size-9 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-zinc-500 hover:bg-white/10 hover:text-zinc-200 focus-visible:outline-2 focus-visible:outline-lime-300 active:cursor-grabbing">
+        <GripVertical aria-hidden="true" className="size-4" />
+      </button>
+      <div className="min-w-0 flex-1 py-2">{children}</div>
+      <div className="flex shrink-0 items-center">
+        {onEdit && <Button type="button" size="icon" variant="ghost" className="size-9 min-h-9" onClick={onEdit} aria-label="Edit task" title="Edit task"><Pencil aria-hidden="true" className="size-4" /></Button>}
+        <Button type="button" size="icon" variant="ghost" className="size-9 min-h-9 text-zinc-500 hover:bg-red-500/10 hover:text-red-300" onClick={onDelete} aria-label={task ? "Delete task" : "Delete block"} title={task ? "Delete task" : "Delete block"}>
+          <Trash2 aria-hidden="true" className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -125,15 +143,51 @@ function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: Routin
 }
 
 export function PageView({ page }: { page: RoutinePage }) {
-  const { updatePage, deleteBlock, addBlock, reorderBlocks } = useRoutine(); const [taskOpen, setTaskOpen] = useState(false); const [taskToEdit, setTaskToEdit] = useState<RoutineBlock>(); const [editing, setEditing] = useState(false); const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const { updatePage, updateBlock, deleteBlock, addBlock, reorderBlocks } = useRoutine(); const [taskOpen, setTaskOpen] = useState(false); const [taskToEdit, setTaskToEdit] = useState<RoutineBlock>(); const [editing, setEditing] = useState(false); const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const contentBlocks = page.blocks.filter((block) => block.type !== "task");
+  const taskBlocks = page.blocks.filter((block) => block.type === "task" && block.config.task);
   const tasks = pageTasks(page.blocks); const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderBlocks(page.id, String(active.id), String(over.id)); };
   const addText = (type: "text" | "section" | "divider" | "spacer") => { const created = new Date().toISOString(); addBlock(page.id, { id: uid("block"), pageId: page.id, type, position: page.blocks.length, config: type === "section" ? { text: "New section" } : type === "text" ? { text: "Write a note…" } : {}, createdAt: created, updatedAt: created }); };
   return <div className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
     <header className="mb-9"><div className="mb-4 flex items-start gap-3"><div className="min-w-0 flex-1">{editing ? <input autoFocus className="w-full bg-transparent text-4xl font-semibold tracking-[-.035em] text-white outline-none sm:text-5xl" value={page.name} onChange={(e) => updatePage(page.id, { name: e.target.value })} onBlur={() => setEditing(false)} /> : <h1 className="text-4xl font-semibold tracking-[-.035em] text-white sm:text-5xl">{page.name}</h1>}<div className="mt-3 text-sm text-zinc-600">{formatWeekLabel(new Date())}</div></div><Button variant="ghost" size="icon" onClick={() => setEditing(true)} aria-label="Rename page"><Pencil className="size-4" /></Button><a href={`/api/reports?scope=page&pageId=${page.id}`} target="_blank" rel="noreferrer"><Button variant="outline" size="icon" aria-label="Download report"><Download className="size-4" /></Button></a><Button variant="ghost" size="icon" aria-label="More options"><MoreHorizontal className="size-5" /></Button></div>
       <textarea value={page.description ?? ""} onChange={(event) => updatePage(page.id, { description: event.target.value })} placeholder="Add a description…" className="min-h-16 w-full resize-none bg-transparent text-[15px] leading-7 text-zinc-500 outline-none placeholder:text-zinc-800" />
     </header>
-    <DndContext sensors={sensors} onDragEnd={dragEnd}><SortableContext items={page.blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{page.blocks.filter((b) => b.type !== "task").map((block) => <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}>{block.type === "divider" ? <hr className="border-white/[.07]" /> : block.type === "spacer" ? <div className="h-8" /> : block.type === "section" ? <input className="w-full bg-transparent text-xs font-semibold uppercase tracking-[.18em] text-zinc-500 outline-none" value={block.config.text ?? ""} onChange={(e) => updatePage(page.id, { blocks: page.blocks.map((b) => b.id === block.id ? { ...b, config: { text: e.target.value } } : b) })} /> : <textarea className="w-full resize-none bg-transparent text-sm leading-7 text-zinc-400 outline-none" value={block.config.text ?? ""} onChange={(e) => updatePage(page.id, { blocks: page.blocks.map((b) => b.id === block.id ? { ...b, config: { text: e.target.value } } : b) })} />}</SortableBlock>)}</div></SortableContext></DndContext>
-    {page.blocks.some((block) => block.type === "task") && <DndContext sensors={sensors} onDragEnd={dragEnd}><SortableContext items={page.blocks.filter((block) => block.type === "task").map((block) => block.id)} strategy={verticalListSortingStrategy}><div className="mb-7 space-y-2">{page.blocks.filter((block) => block.type === "task").map((block) => <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}><div className="flex items-center gap-3 rounded-xl border border-white/[.06] px-4 py-3 pe-24 lg:pe-3"><div className="min-w-0 flex-1"><div className="text-sm text-zinc-300">{block.config.task?.title}</div><div className="mt-1 text-xs text-zinc-500">{block.config.task?.slots.length} time {block.config.task?.slots.length === 1 ? "slot" : "slots"}</div></div>{block.config.task && <Button type="button" size="sm" variant="ghost" onClick={() => { setTaskToEdit(block); setTaskOpen(true); }}><Pencil className="size-3.5" />Edit task</Button>}</div></SortableBlock>)}</div></SortableContext></DndContext>}
+    <div className="space-y-2">
+      <DndContext sensors={sensors} onDragEnd={dragEnd}>
+        <SortableContext items={contentBlocks.map(({ id }) => id)} strategy={verticalListSortingStrategy}>
+          {contentBlocks.map((block) => (
+            <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}>
+              {block.type === "divider" ? <hr className="border-white/15" />
+                : block.type === "spacer" ? <div className="h-8" />
+                : block.type === "section" || block.type === "heading" ? (
+                  <input aria-label="Section title" className="w-full rounded-md bg-transparent px-1 text-sm font-semibold tracking-wide text-zinc-200 outline-none focus-visible:ring-1 focus-visible:ring-lime-300/50"
+                    value={block.config.text ?? ""} onChange={(event) => updateBlock(page.id, block.id, { config: { ...block.config, text: event.target.value } })} />
+                ) : (
+                  <textarea aria-label="Note" rows={1} className="block w-full resize-y rounded-md bg-transparent px-1 text-sm leading-6 text-zinc-300 outline-none focus-visible:ring-1 focus-visible:ring-lime-300/50"
+                    value={block.config.text ?? ""} onChange={(event) => updateBlock(page.id, block.id, { config: { ...block.config, text: event.target.value } })} />
+                )}
+            </SortableBlock>
+          ))}
+        </SortableContext>
+      </DndContext>
+      <DndContext sensors={sensors} onDragEnd={dragEnd}>
+        <SortableContext items={taskBlocks.map(({ id }) => id)} strategy={verticalListSortingStrategy}>
+          <div className="space-y-2">
+            {taskBlocks.map((block) => {
+              const task = block.config.task;
+              if (!task) return null;
+              return (
+                <SortableBlock key={block.id} block={block} onDelete={() => deleteBlock(page.id, block.id)}
+                  onEdit={() => { setTaskToEdit(block); setTaskOpen(true); }}>
+                  <div className="break-words text-sm font-medium leading-snug text-zinc-100">{task.title}</div>
+                  <div className="mt-1 text-xs text-zinc-400">{task.slots.length} {task.slots.length === 1 ? "time slot" : "time slots"}</div>
+                </SortableBlock>
+              );
+            })}
+          </div>
+        </SortableContext>
+      </DndContext>
+    </div>
     <div className="my-7 h-px bg-white/[.07]" /><WeekTracker tasks={tasks} />
     <div className="mt-8 flex flex-wrap gap-2"><Button onClick={() => setTaskOpen(true)}><Plus className="size-4" />Add task</Button><Button variant="outline" onClick={() => addText("section")}>Section</Button><Button variant="outline" onClick={() => addText("text")}>Text</Button><Button variant="outline" onClick={() => addText("divider")}>Divider</Button></div>
     {taskOpen && <TaskModal page={page} block={taskToEdit} onClose={() => { setTaskOpen(false); setTaskToEdit(undefined); }} />}
