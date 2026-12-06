@@ -1,6 +1,6 @@
-# Ritual
+# Wateera
 
-Ritual is a mobile-first, bilingual personal routine tracker built with Next.js 16, React 19, TypeScript, Tailwind CSS, Supabase, and dnd-kit. It uses a calm notes-inspired interface, dynamic recurring occurrences, Saturday–Friday weeks, archived weekly summaries, structured PDF reports, and a PWA/web-push foundation.
+Wateera is a mobile-first, bilingual personal routine tracker built with Next.js 16, React 19, TypeScript, Tailwind CSS, Supabase, and dnd-kit. It uses a calm notes-inspired interface, dynamic recurring occurrences, Saturday–Friday weeks, archived weekly summaries, structured PDF reports, and a PWA/web-push foundation.
 
 ## Run locally
 

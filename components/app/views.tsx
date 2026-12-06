@@ -187,7 +187,7 @@ export function SettingsView() {
               ))}
             </div>
           </fieldset>
-          {state.settings.theme === "system" && <p className="mt-3 text-xs text-muted">{arabic ? "المظهر بيتغيّر تلقائيًا مع إعدادات جهازك." : "Ritual follows your device’s appearance setting."}</p>}
+          {state.settings.theme === "system" && <p className="mt-3 text-xs text-muted">{arabic ? "المظهر بيتغيّر تلقائيًا مع إعدادات جهازك." : "Wateera follows your device’s appearance setting."}</p>}
         </div>
       </section><section><h2 className="settings-title"><Bell className="size-4" />Notifications</h2><div className="rounded-2xl border border-ink/[.07] p-5"><div className="flex items-start gap-4"><div className="grid size-10 shrink-0 place-items-center rounded-full bg-lime-300/10 text-accent-ink"><Bell className="size-4" /></div><div className="flex-1"><div className="text-sm font-medium text-secondary">Gentle reminders</div><p className="mt-1 text-sm leading-6 text-subtle">{t.enableReminders}</p></div><Button size="sm" variant={state.settings.notifications ? "outline" : "default"} onClick={requestNotifications}>{state.settings.notifications ? "Enabled" : t.enable}</Button></div></div></section><section><h2 className="settings-title"><Sparkles className="size-4" />Weekly reports</h2><div className="settings-list"><label><span>Prepare weekly reports</span><input type="checkbox" checked={state.settings.automaticReports} onChange={(e) => updateSettings({ automaticReports: e.target.checked })} className="accent-lime-300" /></label></div></section></div></main>;
 }

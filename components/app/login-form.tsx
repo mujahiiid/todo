@@ -94,7 +94,7 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
     <main className="grid min-h-dvh place-items-center bg-background px-5 py-12 text-foreground">
       <div className="w-full max-w-md">
         <Link href="/app" className="mb-10 inline-flex items-center gap-2 text-sm text-subtle hover:text-foreground">
-          <ArrowLeft className="size-4" /> Back to Ritual
+          <ArrowLeft className="size-4" /> Back to Wateera
         </Link>
         <div className="rounded-3xl border border-ink/[.08] bg-ink/[.02] p-7 sm:p-9">
           <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-lime-300/10 text-accent-ink"><Mail className="size-5" /></div>

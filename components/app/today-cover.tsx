@@ -60,7 +60,7 @@ export function TodayCover({ appearance, locale, date, habitCount, onEdit, previ
   const ar = locale === "ar";
   const welcome = appearance.name
     ? (ar ? `أهلًا، ${appearance.name}` : `Hello, ${appearance.name}`)
-    : (ar ? "أهلًا بيك" : "Welcome to Ritual");
+    : (ar ? "أهلًا بيك" : "Welcome to Wateera");
   const subtitle = ar ? `عادات اليوم · ${habitCount}` : `Habits today · ${habitCount}`;
   const photo = /^data:image\/jpeg;base64,[\w+/=]+$/.test(appearance.photo ?? "") ? appearance.photo : null;
   const shade = Math.min(0.85, Math.max(0.45, appearance.shade / 100));

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BarChart3, CalendarDays, Clock3, Copy, Ellipsis, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, X } from "lucide-react";
+import { BarChart3, CalendarDays, Copy, Ellipsis, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRoutine } from "@/components/app/app-provider";
@@ -88,7 +89,7 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderPages(String(active.id), String(over.id)); };
   const navigate = (next: string, pageId?: string) => { onNavigate(next, pageId); setOpen(false); };
   const nav = <aside className="flex h-full w-full flex-col border-e border-ink/[.07] bg-surface px-3 pb-4 pt-5">
-    <div className="mb-6 flex items-center gap-3 px-2"><div className="grid size-9 place-items-center rounded-xl bg-lime-300 text-zinc-950"><Clock3 className="size-5" /></div><div><div className="font-semibold tracking-tight text-foreground">Ritual</div><div className="text-[11px] text-subtle">Make time yours.</div></div><Button className="ms-auto" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label={ar ? "قفل القائمة" : "Close menu"}><X className="size-5" /></Button></div>
+    <div className="mb-6 flex items-center gap-3 px-2"><Image src="/icons/wateera.svg" alt="" width={36} height={36} className="size-9 rounded-xl" /><div><div className="font-semibold tracking-tight text-foreground">{ar ? "وتيرة" : "Wateera"}</div><div className="text-[11px] text-subtle">{ar ? "يومك على وتيرتك." : "Make time yours."}</div></div><Button className="ms-auto" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label={ar ? "قفل القائمة" : "Close menu"}><X className="size-5" /></Button></div>
     <nav className="space-y-1">
       <button onClick={() => navigate("today")} className={cn("nav-item", view === "today" && "nav-active")}><CalendarDays className="size-4" />{t.today}<span className="ms-auto rounded-full bg-lime-300/10 px-2 py-0.5 text-[10px] text-accent-ink">3</span></button>
       <button onClick={() => navigate("stats")} className={cn("nav-item", view === "stats" && "nav-active")}><BarChart3 className="size-4" />{t.statistics}</button>

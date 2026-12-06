@@ -15,11 +15,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Ritual", template: "%s · Ritual" },
+  title: { default: "وتيرة — Wateera", template: "%s · Wateera" },
   description: "A calm, flexible routine tracker for the rhythm of your life.",
-  applicationName: "Ritual",
+  applicationName: "وتيرة — Wateera",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Ritual" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Wateera" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
