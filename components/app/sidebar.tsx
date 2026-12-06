@@ -1,29 +1,77 @@
 "use client";
 
-import { useState } from "react";
-import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BarChart3, CalendarDays, Clock3, GripVertical, History, Menu, NotebookTabs, Plus, Settings, Sparkles, Target, X } from "lucide-react";
+import { BarChart3, CalendarDays, Clock3, Copy, Ellipsis, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRoutine } from "@/components/app/app-provider";
 import { dictionary } from "@/lib/i18n";
+import { Modal } from "@/components/ui/modal";
+import type { RoutinePage } from "@/lib/types";
 
 const icons = { Sparkles, NotebookTabs, Target };
 
-function PageItem({ id, name, icon, active, onSelect }: { id: string; name: string; icon: string; active: boolean; onSelect: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
+function PageItem({ id, name, icon, active, actionsLabel, dragLabel, onSelect, onActions }: {
+  id: string; name: string; icon: string; active: boolean; actionsLabel: string; dragLabel: string;
+  onSelect: () => void;
+  onActions: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const { attributes, listeners, setActivatorNodeRef, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   const Icon = icons[icon as keyof typeof icons] ?? NotebookTabs;
-  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group flex items-center rounded-xl", active && "bg-white/[.08]")}>
-    <button className="cursor-grab touch-none px-1 text-zinc-600 opacity-60 transition lg:opacity-0 lg:group-hover:opacity-100" aria-label={`Drag ${name}`} {...attributes} {...listeners}><GripVertical className="size-4" /></button>
-    <button onClick={onSelect} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 px-2 text-start text-sm text-zinc-400 transition hover:text-white"><Icon className="size-4 shrink-0" /><span className="truncate">{name}</span></button>
+  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group relative flex items-center rounded-xl", active && "bg-white/[.08]", isDragging && "z-10 bg-zinc-800 shadow-lg")}>
+    <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={dragLabel} title={dragLabel} className="flex min-h-10 w-7 shrink-0 cursor-grab touch-none items-center justify-center text-zinc-500 hover:text-zinc-200 active:cursor-grabbing"><GripVertical className="size-4" /></button>
+    <button type="button" onClick={onSelect} onContextMenu={onActions} aria-current={active ? "page" : undefined} className="flex min-h-10 min-w-0 flex-1 items-center gap-3 px-2 text-start text-sm text-zinc-400 transition hover:text-white"><Icon className="size-4 shrink-0" /><span className="truncate">{name}</span></button>
+    <button type="button" aria-label={actionsLabel} title={actionsLabel} onClick={onActions} onContextMenu={onActions} className="flex size-9 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-white/10 hover:text-white focus-visible:text-white"><Ellipsis className="size-4" /></button>
   </div>;
 }
 
 export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: string; selectedPage?: string; onNavigate: (view: string, pageId?: string) => void; onNewPage: () => void }) {
-  const { state, reorderPages } = useRoutine(); const t = dictionary(state.settings.locale); const [open, setOpen] = useState(false);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const { state, reorderPages, updatePage, duplicatePage, deletePage } = useRoutine();
+  const t = dictionary(state.settings.locale);
+  const ar = state.settings.locale === "ar";
+  const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<{ page: RoutinePage; left: number; top: number } | null>(null);
+  const [dialog, setDialog] = useState<{ page: RoutinePage; action: "rename" | "delete" } | null>(null);
+  const [name, setName] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  useEffect(() => {
+    if (menu) menuRef.current?.querySelector("button")?.focus();
+  }, [menu]);
+
+  const closeMenu = () => {
+    setMenu(null);
+    triggerRef.current?.focus();
+  };
+  const showActions = (event: MouseEvent<HTMLButtonElement>, page: RoutinePage) => {
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const atPointer = event.type === "contextmenu" && (event.clientX !== 0 || event.clientY !== 0);
+    triggerRef.current = event.currentTarget;
+    setMenu({
+      page,
+      left: Math.max(8, Math.min(atPointer ? event.clientX : bounds.left, window.innerWidth - 184)),
+      top: Math.max(8, Math.min(atPointer ? event.clientY : bounds.bottom + 4, window.innerHeight - 144)),
+    });
+  };
+  const openDialog = (page: RoutinePage, action: "rename" | "delete") => {
+    setMenu(null);
+    setName(page.name);
+    setDialog({ page, action });
+  };
+  const closeDialog = () => {
+    setDialog(null);
+    triggerRef.current?.focus();
+  };
+  const rename = ar ? "تغيير الاسم" : "Rename";
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderPages(String(active.id), String(over.id)); };
   const navigate = (next: string, pageId?: string) => { onNavigate(next, pageId); setOpen(false); };
   const nav = <aside className="flex h-full w-[272px] flex-col border-e border-white/[.07] bg-[#0d0d0e] px-3 pb-4 pt-5">
@@ -35,10 +83,61 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
     </nav>
     <div className="mt-7 flex items-center justify-between px-2"><span className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-600">{t.pages}</span><Button size="icon" variant="ghost" className="size-8" onClick={onNewPage} aria-label={t.newPage}><Plus className="size-4" /></Button></div>
     <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
-      <DndContext sensors={sensors} onDragEnd={dragEnd}><SortableContext items={state.pages.map((p) => p.id)} strategy={verticalListSortingStrategy}>{state.pages.map((page) => <PageItem key={page.id} {...page} active={view === "page" && selectedPage === page.id} onSelect={() => navigate("page", page.id)} />)}</SortableContext></DndContext>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
+        <SortableContext items={state.pages.map((p) => p.id)} strategy={verticalListSortingStrategy}>
+          {state.pages.map((page) => <PageItem key={page.id} {...page}
+            active={view === "page" && selectedPage === page.id}
+            actionsLabel={ar ? `خيارات ${page.name}` : `Options for ${page.name}`}
+            dragLabel={ar ? `اسحب لترتيب ${page.name}` : `Drag to reorder ${page.name}`}
+            onSelect={() => navigate("page", page.id)}
+            onActions={(event) => showActions(event, page)}
+          />)}
+        </SortableContext>
+      </DndContext>
     </div>
     <button onClick={() => navigate("settings")} className={cn("nav-item mt-3", view === "settings" && "nav-active")}><Settings className="size-4" />{t.settings}</button>
     <div className="mt-3 flex items-center gap-3 border-t border-white/[.06] px-2 pt-4"><div className="grid size-9 place-items-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-300">Y</div><div className="min-w-0"><div className="truncate text-sm text-zinc-300">Your space</div><div className="truncate text-[11px] text-zinc-600">Local demo · sync ready</div></div></div>
   </aside>;
-  return <><Button variant="ghost" size="icon" className="fixed start-3 top-3 z-30 bg-zinc-900/80 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button><div className="hidden h-dvh shrink-0 lg:block">{nav}</div>{open && <div className="fixed inset-0 z-40 bg-black/70 lg:hidden" onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}><div className="h-full w-[86%] max-w-[300px]">{nav}</div></div>}</>;
+  return <>
+    <Button variant="ghost" size="icon" className="fixed start-3 top-3 z-30 bg-zinc-900/80 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button>
+    <div className="hidden h-dvh shrink-0 lg:block">{nav}</div>
+    {open && <div className="fixed inset-0 z-40 bg-black/70 lg:hidden" onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}><div className="h-full w-[86%] max-w-[300px]">{nav}</div></div>}
+    {menu && createPortal(
+      <div className="fixed inset-0 z-50" onPointerDown={(event) => { if (event.target === event.currentTarget) closeMenu(); }} onContextMenu={(event) => { event.preventDefault(); if (event.target === event.currentTarget) closeMenu(); }}>
+        <div ref={menuRef} role="group" aria-label={ar ? "خيارات الصفحة" : "Page options"} style={{ left: menu.left, top: menu.top }} className="fixed grid w-44 gap-0.5 rounded-xl border border-white/10 bg-zinc-900 p-1.5 shadow-xl"
+          onKeyDown={(event) => { if (event.key === "Escape") closeMenu(); }}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(null); }}>
+          <Button variant="ghost" className="justify-start" onClick={() => openDialog(menu.page, "rename")}><Pencil className="size-4" />{rename}</Button>
+          <Button variant="ghost" className="justify-start" onClick={() => { duplicatePage(menu.page.id); closeMenu(); }}><Copy className="size-4" />{t.duplicate}</Button>
+          <Button variant="ghost" className="justify-start text-red-300" onClick={() => openDialog(menu.page, "delete")}><Trash2 className="size-4" />{t.delete}</Button>
+        </div>
+      </div>, document.body)}
+    {dialog && createPortal(
+      <Modal open title={dialog.action === "rename" ? rename : (ar ? "حذف الصفحة" : "Delete page")} onClose={closeDialog}>
+        <form className="space-y-4" onKeyDown={(event) => { if (event.key === "Escape") closeDialog(); }} onSubmit={(event) => {
+          event.preventDefault();
+          if (dialog.action === "rename") {
+            if (!name.trim()) return;
+            updatePage(dialog.page.id, { name: name.trim() });
+          } else {
+            deletePage(dialog.page.id);
+            if (selectedPage === dialog.page.id && view === "page") navigate("today");
+          }
+          closeDialog();
+        }}>
+          {dialog.action === "rename" ? (
+            <label className="field-label">
+              {ar ? "اسم الصفحة" : "Page name"}
+              <input className="input" required autoFocus value={name} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setName(event.target.value)} />
+            </label>
+          ) : (
+            <p className="break-words text-sm text-zinc-300">{ar ? `هل تريد حذف صفحة «${dialog.page.name}»؟` : `Delete “${dialog.page.name}”? This cannot be undone.`}</p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" autoFocus={dialog.action === "delete"} onClick={closeDialog}>{ar ? "إلغاء" : "Cancel"}</Button>
+            <Button type="submit" variant={dialog.action === "delete" ? "danger" : "default"} disabled={dialog.action === "rename" && !name.trim()}>{dialog.action === "delete" ? t.delete : t.save}</Button>
+          </div>
+        </form>
+      </Modal>, document.body)}
+  </>;
 }
