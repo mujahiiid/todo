@@ -69,7 +69,7 @@ export function TodayCover({ appearance, locale, date, habitCount, onEdit, previ
     <section className={cn(
       "relative isolate flex w-full flex-col justify-end overflow-hidden bg-[#191b1f]",
       preview && "rounded-lg",
-      preview === "desktop" ? "aspect-[2.2]" : preview === "mobile" ? "aspect-[1.25]" : "aspect-[1.25] sm:aspect-[2.2]",
+      preview === "desktop" ? "aspect-[2.2]" : preview === "mobile" ? "aspect-[1.25]" : "min-h-[max(20rem,48svh)] sm:min-h-[max(24rem,60svh)]",
     )}>
       <div aria-hidden="true" className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_at_top_right,#526141_0%,#222e28_45%,#161a19_75%)]" />
       {photo && (
@@ -86,7 +86,7 @@ export function TodayCover({ appearance, locale, date, habitCount, onEdit, previ
           <Pencil aria-hidden="true" className="size-3.5" />{ar ? "تعديل الغلاف" : "Edit cover"}
         </Button>
       )}
-      <div className={cn("min-w-0", preview ? "p-3" : "p-5 sm:p-8")}>
+      <div className={cn("min-w-0", preview ? "p-3" : "px-5 pb-6 pt-16 sm:px-10 sm:pb-8 lg:px-14")}>
         {!preview && <p className="mb-1 text-sm font-medium text-zinc-200">{date}</p>}
         <h2 className={cn("break-words font-semibold tracking-tight text-white", preview ? "text-sm" : "text-2xl sm:text-4xl")}>{welcome}</h2>
         <p className={cn("mt-1 text-zinc-200", preview ? "text-xs" : "text-sm")}>{subtitle}</p>

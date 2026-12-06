@@ -37,6 +37,8 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
   const [menu, setMenu] = useState<{ page: RoutinePage; left: number; top: number } | null>(null);
   const [dialog, setDialog] = useState<{ page: RoutinePage; action: "rename" | "delete" } | null>(null);
   const [name, setName] = useState("");
+  const navigationTrigger = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sensors = useSensors(
@@ -46,6 +48,17 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
   useEffect(() => {
     if (menu) menuRef.current?.querySelector("button")?.focus();
   }, [menu]);
+  useEffect(() => {
+    if (!open) return;
+    const trigger = navigationTrigger.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    drawerRef.current?.querySelector("button")?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      trigger?.focus();
+    };
+  }, [open]);
 
   const closeMenu = () => {
     setMenu(null);
@@ -74,14 +87,14 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
   const rename = ar ? "تغيير الاسم" : "Rename";
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderPages(String(active.id), String(over.id)); };
   const navigate = (next: string, pageId?: string) => { onNavigate(next, pageId); setOpen(false); };
-  const nav = <aside className="flex h-full w-[272px] flex-col border-e border-white/[.07] bg-[#0d0d0e] px-3 pb-4 pt-5">
-    <div className="mb-6 flex items-center gap-3 px-2"><div className="grid size-9 place-items-center rounded-xl bg-lime-300 text-zinc-950"><Clock3 className="size-5" /></div><div><div className="font-semibold tracking-tight text-white">Ritual</div><div className="text-[11px] text-zinc-600">Make time yours.</div></div><Button className="ms-auto lg:hidden" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></Button></div>
+  const nav = <aside className="flex h-full w-full flex-col border-e border-white/[.07] bg-[#0d0d0e] px-3 pb-4 pt-5">
+    <div className="mb-6 flex items-center gap-3 px-2"><div className="grid size-9 place-items-center rounded-xl bg-lime-300 text-zinc-950"><Clock3 className="size-5" /></div><div><div className="font-semibold tracking-tight text-white">Ritual</div><div className="text-[11px] text-zinc-600">Make time yours.</div></div><Button className="ms-auto" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label={ar ? "قفل القائمة" : "Close menu"}><X className="size-5" /></Button></div>
     <nav className="space-y-1">
       <button onClick={() => navigate("today")} className={cn("nav-item", view === "today" && "nav-active")}><CalendarDays className="size-4" />{t.today}<span className="ms-auto rounded-full bg-lime-300/10 px-2 py-0.5 text-[10px] text-lime-300">3</span></button>
       <button onClick={() => navigate("stats")} className={cn("nav-item", view === "stats" && "nav-active")}><BarChart3 className="size-4" />{t.statistics}</button>
       <button onClick={() => navigate("history")} className={cn("nav-item", view === "history" && "nav-active")}><History className="size-4" />{t.history}</button>
     </nav>
-    <div className="mt-7 flex items-center justify-between px-2"><span className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-600">{t.pages}</span><Button size="icon" variant="ghost" className="size-8" onClick={onNewPage} aria-label={t.newPage}><Plus className="size-4" /></Button></div>
+    <div className="mt-7 flex items-center justify-between px-2"><span className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-600">{t.pages}</span><Button size="icon" variant="ghost" className="size-8" onClick={() => { setOpen(false); onNewPage(); }} aria-label={t.newPage}><Plus className="size-4" /></Button></div>
     <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
         <SortableContext items={state.pages.map((p) => p.id)} strategy={verticalListSortingStrategy}>
@@ -99,9 +112,29 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
     <div className="mt-3 flex items-center gap-3 border-t border-white/[.06] px-2 pt-4"><div className="grid size-9 place-items-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-300">Y</div><div className="min-w-0"><div className="truncate text-sm text-zinc-300">Your space</div><div className="truncate text-[11px] text-zinc-600">Local demo · sync ready</div></div></div>
   </aside>;
   return <>
-    <Button variant="ghost" size="icon" className="fixed start-3 top-3 z-30 bg-zinc-900/80 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></Button>
-    <div className="hidden h-dvh shrink-0 lg:block">{nav}</div>
-    {open && <div className="fixed inset-0 z-40 bg-black/70 lg:hidden" onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}><div className="h-full w-[86%] max-w-[300px]">{nav}</div></div>}
+    <button ref={navigationTrigger} type="button" className="fixed start-3 top-3 z-30 grid size-10 place-items-center rounded-xl border border-white/15 bg-zinc-900/85 text-white shadow-md backdrop-blur-sm hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-lime-300" onClick={() => setOpen(true)} aria-label={ar ? "فتح القائمة" : "Open menu"} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? "ritual-navigation" : undefined}><Menu className="size-5" /></button>
+    {open && (
+      <div className="fixed inset-0 z-40 bg-black/65" onPointerDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+        <div id="ritual-navigation" ref={drawerRef} role="dialog" aria-modal="true" aria-label={ar ? "قائمة التنقل" : "Navigation"} className="h-full w-[86%] max-w-[300px] shadow-xl"
+          onKeyDown={(event) => {
+            if (menu || dialog || event.defaultPrevented) return;
+            if (event.key === "Escape") setOpen(false);
+            if (event.key !== "Tab") return;
+            const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+              event.preventDefault();
+              last?.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first?.focus();
+            }
+          }}>
+          {nav}
+        </div>
+      </div>
+    )}
     {menu && createPortal(
       <div className="fixed inset-0 z-50" onPointerDown={(event) => { if (event.target === event.currentTarget) closeMenu(); }} onContextMenu={(event) => { event.preventDefault(); if (event.target === event.currentTarget) closeMenu(); }}>
         <div ref={menuRef} role="group" aria-label={ar ? "خيارات الصفحة" : "Page options"} style={{ left: menu.left, top: menu.top }} className="fixed grid w-44 gap-0.5 rounded-xl border border-white/10 bg-zinc-900 p-1.5 shadow-xl"

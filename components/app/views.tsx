@@ -26,18 +26,16 @@ export function TodayView() {
   const appearance = state.settings.todayAppearance ?? defaultAppearance;
   const groups = state.pages.map((page) => ({ page, entries: pageTasks(page.blocks).flatMap((task) => isTaskDue(task.frequency, today) ? task.slots.map((slot) => ({ task, slot })) : []) })).filter((group) => group.entries.length);
   const habitCount = new Set(groups.flatMap(({ entries }) => entries.map(({ task }) => task.id))).size;
-  return <main className="mx-auto w-full max-w-[1080px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
-    <header className="mb-5 space-y-2">
-      <h1 className="text-3xl font-semibold tracking-tight text-white">{t.today}</h1>
-      {demo && <p className="text-sm text-zinc-400">Demo workspace · Changes last until you close or reload this page.</p>}
-    </header>
+  return <main className="min-h-dvh w-full bg-[#191b1f]">
+    <h1 className="sr-only">{t.today}</h1>
     {editCover && <CoverEditor value={appearance} locale={state.settings.locale} habitCount={habitCount} onClose={() => setEditCover(false)} onSave={(todayAppearance) => {
       updateSettings({ todayAppearance });
       setEditCover(false);
     }} />}
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#191b1f]">
+    <div>
       <TodayCover appearance={appearance} locale={state.settings.locale} date={format(today, "EEEE, d MMMM")} habitCount={habitCount} onEdit={hydrated ? () => setEditCover(true) : undefined} />
-      <section className="space-y-5 px-5 pb-5 sm:px-8 sm:pb-8">
+      <section className="space-y-5 px-5 pb-8 sm:px-10 lg:px-14">
+        {demo && <p className="text-sm text-zinc-400">Demo workspace · Changes last until you close or reload this page.</p>}
         <h2 className="text-xl font-semibold tracking-tight text-white">{state.settings.locale === "ar" ? "عادات اليوم" : "Today’s habits"}</h2>
         {groups.length ? groups.map(({ page, entries }) => (
           <section key={page.id}>
