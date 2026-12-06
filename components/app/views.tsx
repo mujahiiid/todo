@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { StatusButton } from "@/components/app/status-button";
+import { useHabitStatus } from "@/components/app/habit-progress";
 import { CoverEditor, TodayCover, defaultAppearance } from "@/components/app/today-cover";
 import { useRoutine } from "@/components/app/app-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -48,7 +49,8 @@ function DisplayNameForm({ prompt = false }: { prompt?: boolean }) {
 }
 
 export function TodayView() {
-  const { state, hydrated, demo, setStatus, updateSettings } = useRoutine();
+  const { state, hydrated, demo, updateSettings } = useRoutine();
+  const setHabitStatus = useHabitStatus();
   const [editCover, setEditCover] = useState(false);
   const t = dictionary(state.settings.locale);
   const today = new Date();
@@ -78,7 +80,7 @@ export function TodayView() {
                 const day = dateKey(today);
                 const status = state.logs.find((log) => log.taskId === task.id && log.date === day && log.slotId === slot.id)?.status ?? "pending";
                 return <div key={`${task.id}-${slot.id}`} className="flex min-h-14 items-center gap-3">
-                  <StatusButton status={status} onChange={(next) => setStatus(task.id, day, slot.id, next)} label={task.title} />
+                  <StatusButton status={status} onChange={(next) => setHabitStatus(task, day, slot.id, next)} label={task.title} />
                   <div className="min-w-0 flex-1">
                     <div className="break-words text-sm text-foreground">{task.title}</div>
                     {slot.label && <div className="mt-0.5 text-xs text-muted">{slot.label}</div>}

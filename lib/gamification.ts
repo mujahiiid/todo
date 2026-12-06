@@ -2,8 +2,17 @@ import { addDays, differenceInCalendarDays, parseISO } from "date-fns";
 import type { CompletionLog, RoutineTask } from "@/lib/types";
 import { dateKey, isTaskDue } from "@/lib/week";
 
-const XP_PER_COMPLETED_DAY = 10;
+export const XP_PER_COMPLETED_DAY = 10;
 const XP_PER_LEVEL = 100;
+
+const badgeMilestones = [
+  { id: "first-day", threshold: 1, metric: "days" },
+  { id: "seven-day-streak", threshold: 7, metric: "streak" },
+  { id: "thirty-day-streak", threshold: 30, metric: "streak" },
+  { id: "fifty-days", threshold: 50, metric: "days" },
+] as const;
+
+export type HabitBadgeId = typeof badgeMilestones[number]["id"];
 
 export function getHabitProgress(task: RoutineTask, logs: CompletionLog[]) {
   const slotIds = new Set(task.slots.map((slot) => slot.id));
@@ -41,11 +50,9 @@ export function getHabitProgress(task: RoutineTask, logs: CompletionLog[]) {
     xpPerLevel: XP_PER_LEVEL,
     completedDays: completedDates.size,
     longestStreak,
-    badges: [
-      { id: "first-day", threshold: 1, earned: completedDates.size >= 1 },
-      { id: "seven-day-streak", threshold: 7, earned: longestStreak >= 7 },
-      { id: "thirty-day-streak", threshold: 30, earned: longestStreak >= 30 },
-      { id: "fifty-days", threshold: 50, earned: completedDates.size >= 50 },
-    ],
+    badges: badgeMilestones.map((badge) => ({
+      ...badge,
+      earned: (badge.metric === "streak" ? longestStreak : completedDates.size) >= badge.threshold,
+    })),
   };
 }
