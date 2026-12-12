@@ -37,6 +37,8 @@ export interface RoutineBlock {
 }
 
 export interface RoutinePage {
+  kind?: "note";
+  noteText?: string;
   id: string;
   name: string;
   icon: string;

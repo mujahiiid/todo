@@ -14,7 +14,7 @@ type Context = {
   pauseSync: () => void;
   resumeSync: () => void;
   switchAccount: () => Promise<boolean>;
-  addPage: (name: string) => string;
+  addPage: (name: string, kind?: "note") => string;
   updatePage: (id: string, patch: Partial<RoutinePage>) => void; deletePage: (id: string) => void; duplicatePage: (id: string) => void;
   reorderPages: (active: string, over: string) => void; addBlock: (pageId: string, block: RoutineBlock) => void;
   updateBlock: (pageId: string, blockId: string, patch: Partial<RoutineBlock>) => void; deleteBlock: (pageId: string, blockId: string) => void;
@@ -174,11 +174,14 @@ export function AppProvider({ children, demo = false }: { children: React.ReactN
     return () => window.clearTimeout(timer);
   }, [demo, hydrated, state]);
 
-  const addPage = useCallback((name: string) => {
+  const addPage = useCallback((name: string, kind?: "note") => {
     const id = uid("page");
     setState((current) => ({
       ...current,
-      pages: [...current.pages, { id, name, icon: "NotebookTabs", color: "#bef264", position: current.pages.length, blocks: [] }],
+      pages: [...current.pages, {
+        id, name, kind, icon: kind === "note" ? "FileText" : "NotebookTabs",
+        color: "#bef264", position: current.pages.length, blocks: [],
+      }],
     }));
     return id;
   }, []);

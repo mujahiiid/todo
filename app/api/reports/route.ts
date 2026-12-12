@@ -71,7 +71,7 @@ export async function GET(request: Request) {
     range = getWeekRange(requestedDay ?? todayIn(state.settings.timezone), state.settings.weekStartsOn);
   }
 
-  const pages = pageId ? state.pages.filter((page) => page.id === pageId) : state.pages;
+  const pages = state.pages.filter((page) => page.kind !== "note" && (!pageId || page.id === pageId));
   if (pageId && pages.length === 0) return reportError("Page not found for this week.", 404);
 
   const { start, end } = range;

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BarChart3, CalendarDays, Copy, Ellipsis, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, UserRound, X } from "lucide-react";
+import { BarChart3, CalendarDays, Copy, Ellipsis, FileText, GripVertical, History, Menu, NotebookTabs, Pencil, Plus, Settings, Sparkles, Target, Trash2, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useRoutine } from "@/components/app/app-provider";
@@ -14,7 +14,7 @@ import { dictionary } from "@/lib/i18n";
 import { Modal } from "@/components/ui/modal";
 import type { RoutinePage } from "@/lib/types";
 
-const icons = { Sparkles, NotebookTabs, Target };
+const icons = { FileText, Sparkles, NotebookTabs, Target };
 
 function PageItem({ id, name, icon, active, actionsLabel, dragLabel, onSelect, onActions }: {
   id: string; name: string; icon: string; active: boolean; actionsLabel: string; dragLabel: string;
@@ -30,7 +30,10 @@ function PageItem({ id, name, icon, active, actionsLabel, dragLabel, onSelect, o
   </div>;
 }
 
-export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: string; selectedPage?: string; onNavigate: (view: string, pageId?: string) => void; onNewPage: () => void }) {
+export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: {
+  view: string; selectedPage?: string; onNavigate: (view: string, pageId?: string) => void;
+  onNewPage: (kind?: "note") => void;
+}) {
   const { state, demo, syncInfo, reorderPages, updatePage, duplicatePage, deletePage } = useRoutine();
   const t = dictionary(state.settings.locale);
   const ar = state.settings.locale === "ar";
@@ -100,6 +103,10 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
   const rename = ar ? "تغيير الاسم" : "Rename";
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderPages(String(active.id), String(over.id)); };
   const navigate = (next: string, pageId?: string) => { onNavigate(next, pageId); setOpen(false); };
+  const pageGroups = [
+    { id: "routines", title: t.pages, addLabel: t.newPage, kind: undefined, pages: state.pages.filter((page) => page.kind !== "note") },
+    { id: "notes", title: ar ? "الملاحظات" : "Notes", addLabel: ar ? "ملاحظة جديدة" : "New note", kind: "note", pages: state.pages.filter((page) => page.kind === "note") },
+  ] as const;
   const nav = <aside className="flex h-full w-full flex-col border-e border-ink/[.07] bg-surface px-3 pb-4 pt-5">
     <div className="mb-6 flex items-center gap-3 px-2"><Image src="/icons/wateera.svg" alt="" width={36} height={36} className="size-9 rounded-xl" /><div><div className="font-semibold tracking-tight text-foreground">{ar ? "وتيرة" : "Wateera"}</div><div className="text-[11px] text-subtle">{ar ? "يومك على وتيرتك." : "Make time yours."}</div></div><Button className="ms-auto" variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label={ar ? "قفل القائمة" : "Close menu"}><X className="size-5" /></Button></div>
     <nav className="space-y-1">
@@ -107,19 +114,26 @@ export function Sidebar({ view, selectedPage, onNavigate, onNewPage }: { view: s
       <button onClick={() => navigate("stats")} className={cn("nav-item", view === "stats" && "nav-active")}><BarChart3 className="size-4" />{t.statistics}</button>
       <button onClick={() => navigate("history")} className={cn("nav-item", view === "history" && "nav-active")}><History className="size-4" />{t.history}</button>
     </nav>
-    <div className="mt-7 flex items-center justify-between px-2"><span className="text-[11px] font-semibold uppercase tracking-[.16em] text-subtle">{t.pages}</span><Button size="icon" variant="ghost" className="size-8" onClick={() => { setOpen(false); onNewPage(); }} aria-label={t.newPage}><Plus className="size-4" /></Button></div>
-    <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
-        <SortableContext items={state.pages.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-          {state.pages.map((page) => <PageItem key={page.id} {...page}
-            active={view === "page" && selectedPage === page.id}
-            actionsLabel={ar ? `خيارات ${page.name}` : `Options for ${page.name}`}
-            dragLabel={ar ? `اسحب لترتيب ${page.name}` : `Drag to reorder ${page.name}`}
-            onSelect={() => navigate("page", page.id)}
-            onActions={(event) => showActions(event, page)}
-          />)}
-        </SortableContext>
-      </DndContext>
+    <div className="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto">
+      {pageGroups.map(({ id, title, addLabel, kind, pages }) => (
+        <section key={id} aria-label={title}>
+          <div className="mb-1 flex items-center justify-between px-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[.16em] text-subtle">{title}</h2>
+            <Button size="icon" variant="ghost" className="size-8" onClick={() => { setOpen(false); onNewPage(kind); }} aria-label={addLabel} title={addLabel}><Plus className="size-4" /></Button>
+          </div>
+          <DndContext id={id} sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
+            <SortableContext items={pages.map((page) => page.id)} strategy={verticalListSortingStrategy}>
+              {pages.map((page) => <PageItem key={page.id} {...page}
+                active={view === "page" && selectedPage === page.id}
+                actionsLabel={ar ? `خيارات ${page.name}` : `Options for ${page.name}`}
+                dragLabel={ar ? `اسحب لترتيب ${page.name}` : `Drag to reorder ${page.name}`}
+                onSelect={() => navigate("page", page.id)}
+                onActions={(event) => showActions(event, page)}
+              />)}
+            </SortableContext>
+          </DndContext>
+        </section>
+      ))}
     </div>
     <button onClick={() => navigate("settings")} className={cn("nav-item mt-3", view === "settings" && "nav-active")}><Settings className="size-4" />{t.settings}</button>
     <div className="mt-3 border-t border-ink/[.06] pt-3">
