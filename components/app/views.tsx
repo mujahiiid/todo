@@ -1,13 +1,13 @@
 "use client";
 
 import { format, parseISO } from "date-fns";
-import { Award, Bell, Check, Download, Flame, Globe2, Moon, Sparkles, TrendingUp, UserRound, X } from "lucide-react";
+import { Award, Bell, Check, Download, Globe2, Moon, Sparkles, TrendingUp, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { StatusButton } from "@/components/app/status-button";
-import { useHabitStatus } from "@/components/app/habit-progress";
+import { StreakBadge, TodayStreaks, useHabitStatus } from "@/components/app/habit-progress";
 import { CoverEditor, TodayCover, defaultAppearance } from "@/components/app/today-cover";
 import { useRoutine } from "@/components/app/app-provider";
 import { createClient } from "@/lib/supabase/client";
@@ -70,6 +70,7 @@ export function TodayView() {
       <section className="space-y-5 px-5 pb-8 sm:px-10 lg:px-14">
         {demo && <p className="text-sm text-muted">Demo workspace · Changes last until you close or reload this page.</p>}
         {hydrated && !demo && !appearance.name.trim() && !state.settings.displayNamePromptDismissed && <DisplayNameForm prompt />}
+        {hydrated && <TodayStreaks today={today} tasks={state.pages.flatMap(page => pageTasks(page.blocks))} />}
         <h2 className="text-xl font-semibold tracking-tight text-foreground">{state.settings.locale === "ar" ? "عادات اليوم" : "Today’s habits"}</h2>
         {groups.length ? groups.map(({ page, entries }) => (
           <section key={page.id}>
@@ -124,7 +125,7 @@ export function StatisticsView() {
       ))}
     </div>
     <CompletionChart />
-    <section className="mt-12"><div className="mb-5"><h2 className="text-xl font-semibold text-foreground">{t.habitProgress}</h2><p className="mt-1 text-sm text-subtle">{t.xpRule}</p></div>{progress.length ? <div className="grid gap-3 md:grid-cols-2">{progress.map(({ task, stats, streak }) => <article key={task.id} className="habit-progress rounded-2xl border border-ink/10 bg-surface p-5"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><h3 className="truncate text-base font-semibold text-foreground">{task.title}</h3><p className="mt-1 text-sm text-subtle">{t.level} {stats.level} · {stats.totalXp} XP</p></div><span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink/[.08] px-2.5 py-1 text-xs text-secondary"><Flame className="size-3.5 text-streak-ink" />{streak}d</span></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-ink/[.07]"><div className="xp-fill h-full rounded-full bg-lime-300 transition-[width]" style={{ width: `${(stats.xpIntoLevel / stats.xpPerLevel) * 100}%` }} /></div><div className="mt-2 flex justify-between text-xs text-subtle"><span>{stats.xpIntoLevel}/{stats.xpPerLevel} XP</span><span>{stats.xpPerLevel - stats.xpIntoLevel} {t.xpToNextLevel}</span></div><div className="mt-4 text-xs text-subtle">{stats.completedDays} {t.completedDays}</div><div className="mt-4"><div className="mb-2 text-xs font-medium text-subtle">{t.badges}</div><div className="flex flex-wrap gap-2">{stats.badges.map((badge) => <span key={badge.id} title={badge.earned ? t.badgeUnlocked : t.badgeLocked} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs ${badge.earned ? "border-lime-300/20 bg-lime-300/[.08] text-positive-ink" : "border-ink/[.06] text-quiet"}`}><Award className="size-3.5" />{badgeLabels[badge.id]}</span>)}</div></div></article>)}</div> : <p className="rounded-2xl border border-dashed border-ink/10 p-8 text-sm text-subtle">{t.noHabitsYet}</p>}</section>
+    <section className="mt-12"><div className="mb-5"><h2 className="text-xl font-semibold text-foreground">{t.habitProgress}</h2><p className="mt-1 text-sm text-subtle">{t.xpRule}</p></div>{progress.length ? <div className="grid gap-3 md:grid-cols-2">{progress.map(({ task, stats, streak }) => <article key={task.id} className="habit-progress rounded-2xl border border-ink/10 bg-surface p-5"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><h3 className="truncate text-base font-semibold text-foreground">{task.title}</h3><p className="mt-1 text-sm text-subtle">{t.level} {stats.level} · {stats.totalXp} XP</p></div><StreakBadge count={streak} ar={ar} /></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-ink/[.07]"><div className="xp-fill h-full rounded-full bg-lime-300 transition-[width]" style={{ width: `${(stats.xpIntoLevel / stats.xpPerLevel) * 100}%` }} /></div><div className="mt-2 flex justify-between text-xs text-subtle"><span>{stats.xpIntoLevel}/{stats.xpPerLevel} XP</span><span>{stats.xpPerLevel - stats.xpIntoLevel} {t.xpToNextLevel}</span></div><div className="mt-4 text-xs text-subtle">{stats.completedDays} {t.completedDays}</div><div className="mt-4"><div className="mb-2 text-xs font-medium text-subtle">{t.badges}</div><div className="flex flex-wrap gap-2">{stats.badges.map((badge) => <span key={badge.id} title={badge.earned ? t.badgeUnlocked : t.badgeLocked} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs ${badge.earned ? "border-lime-300/20 bg-lime-300/[.08] text-positive-ink" : "border-ink/[.06] text-quiet"}`}><Award className="size-3.5" />{badgeLabels[badge.id]}</span>)}</div></div></article>)}</div> : <p className="rounded-2xl border border-dashed border-ink/10 p-8 text-sm text-subtle">{t.noHabitsYet}</p>}</section>
   </main>;
 }
 

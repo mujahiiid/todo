@@ -1,13 +1,76 @@
 "use client";
 
 import { Award, Flame, Target } from "lucide-react";
-import { parseISO } from "date-fns";
+import { parseISO, subDays } from "date-fns";
 import { toast } from "sonner";
 import { useRoutine } from "@/components/app/app-provider";
 import { getHabitProgress, getWeeklyGoalProgress, XP_PER_COMPLETED_DAY, type HabitBadgeId } from "@/lib/gamification";
 import { dictionary } from "@/lib/i18n";
 import type { CompletionLog, Locale, RoutineTask, TaskStatus } from "@/lib/types";
-import { currentTaskStreak, dateKey, getWeekRange } from "@/lib/week";
+import { currentTaskStreak, dateKey, getWeekRange, isTaskDue } from "@/lib/week";
+
+export function StreakBadge({ count, ar }: { count: number; ar: boolean }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-400/30 bg-orange-400/10 px-2.5 py-1 text-sm font-semibold tabular-nums text-streak-ink">
+      <Flame aria-hidden="true" className={count ? "size-5 fill-orange-500 text-orange-400" : "size-5"} />
+      {count} {ar ? "يوم" : count === 1 ? "day" : "days"}
+    </span>
+  );
+}
+
+export function TodayStreaks({ tasks, today }: { tasks: RoutineTask[]; today: Date }) {
+  const { state } = useRoutine();
+  const ar = state.settings.locale === "ar";
+  const dates = Array.from({ length: 7 }, (_, index) => subDays(today, 6 - index));
+  const weekday = new Intl.DateTimeFormat(ar ? "ar" : "en", { weekday: "narrow" });
+  const cards = tasks.map(task => ({ task, count: currentTaskStreak(task, state.logs, today) }))
+    .filter(({ task, count }) => task.slots.length && (count || isTaskDue(task.frequency, today)));
+  if (!cards.length) return null;
+  return (
+    <section>
+      <h2 className="mb-3 text-xl font-semibold tracking-tight">{ar ? "ستريك العادات" : "Habit streaks"}</h2>
+      <div className="flex snap-x gap-3 overflow-x-auto pb-2">
+        {cards.map(({ task, count }) => {
+          const completed = new Set(state.logs.filter(log => log.taskId === task.id &&
+            log.status === "completed" && task.slots.some(slot => slot.id === log.slotId)).map(log => log.date));
+          const due = isTaskDue(task.frequency, today);
+          const secured = due && completed.has(dateKey(today));
+          let message = ar ? "يوم راحة" : "Rest day";
+          if (secured) message = ar ? "حافظت على الستريك النهارده" : "Streak secured today";
+          else if (due) message = count
+            ? (ar ? "كمّل موعد واحد عشان تحافظ عليه" : "Complete one slot to keep it going")
+            : (ar ? "كمّل موعد واحد وابدأ الستريك" : "Complete one slot to start");
+          return (
+            <article key={task.id} className="w-72 max-w-full shrink-0 snap-start rounded-2xl border border-orange-400/20 bg-surface bg-linear-to-bl from-orange-400/10 to-transparent p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="truncate font-semibold" title={task.title}>{task.title}</h3>
+                <StreakBadge count={count} ar={ar} />
+              </div>
+              <div className="my-4 flex justify-between">
+                {dates.map((date, index) => {
+                  const key = dateKey(date);
+                  const scheduled = isTaskDue(task.frequency, date);
+                  const done = scheduled && completed.has(key);
+                  const status = !scheduled ? (ar ? "راحة" : "Rest") : done ? (ar ? "تم" : "Done") : (ar ? "غير مكتمل" : "Incomplete");
+                  return (
+                    <span key={key} title={`${key} · ${status}`} className="grid justify-items-center gap-1.5 text-xs text-subtle">
+                      <span className="sr-only">{key} {status}</span>
+                      <span aria-hidden="true">{weekday.format(date)}</span>
+                      <span aria-hidden="true" className={`grid size-6 place-items-center rounded-full ${index === 6 ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-surface" : ""} ${done ? "bg-orange-400 text-zinc-950" : "bg-ink/5"}`}>
+                        {done ? <Flame className="size-4 fill-current" /> : scheduled ? date.getDate() : "–"}
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+              <p className={secured ? "text-xs font-medium text-accent-ink" : "text-xs text-secondary"}>{message}</p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function badgeLabels(locale: Locale): Record<HabitBadgeId, string> {
   const t = dictionary(locale);
@@ -78,9 +141,7 @@ export function HabitProgressCard({ task, logs, locale, asOf, current, weekStart
           <h3 className="wrap-break-word font-semibold text-foreground">{task.title}</h3>
           <p className="mt-0.5 text-xs text-muted">{t.level} {stats.level} · <bdi>{stats.totalXp} XP</bdi></p>
         </div>
-        <span className="flex shrink-0 items-center gap-1 text-xs text-streak-ink" aria-label={ar ? `الستريك ${streak}` : `Current streak: ${streak} scheduled days`}>
-          <Flame aria-hidden="true" className="size-4" />{streak}
-        </span>
+        <StreakBadge count={streak} ar={ar} />
       </div>
       <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-label={ar ? "التقدم للمستوى التالي" : "Progress to the next level"} aria-valuemin={0} aria-valuemax={stats.xpPerLevel} aria-valuenow={stats.xpIntoLevel}>
         <div className="h-full rounded-full bg-lime-300 motion-safe:transition-[width]" style={{ width: `${100 * stats.xpIntoLevel / stats.xpPerLevel}%` }} />
