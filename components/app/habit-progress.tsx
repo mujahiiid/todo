@@ -1,7 +1,7 @@
 "use client";
 
-import { Award, Flame, Target } from "lucide-react";
-import { parseISO, subDays } from "date-fns";
+import { Award, Check, Flame, Target } from "lucide-react";
+import { parseISO } from "date-fns";
 import { toast } from "sonner";
 import { useRoutine } from "@/components/app/app-provider";
 import { getHabitProgress, getWeeklyGoalProgress, XP_PER_COMPLETED_DAY, type HabitBadgeId } from "@/lib/gamification";
@@ -21,54 +21,31 @@ export function StreakBadge({ count, ar }: { count: number; ar: boolean }) {
 export function TodayStreaks({ tasks, today }: { tasks: RoutineTask[]; today: Date }) {
   const { state } = useRoutine();
   const ar = state.settings.locale === "ar";
-  const dates = Array.from({ length: 7 }, (_, index) => subDays(today, 6 - index));
-  const weekday = new Intl.DateTimeFormat(ar ? "ar" : "en", { weekday: "narrow" });
-  const cards = tasks.map(task => ({ task, count: currentTaskStreak(task, state.logs, today) }))
+  const habits = tasks.map(task => ({ task, count: currentTaskStreak(task, state.logs, today) }))
     .filter(({ task, count }) => task.slots.length && (count || isTaskDue(task.frequency, today)));
-  if (!cards.length) return null;
+  if (!habits.length) return null;
   return (
-    <section>
-      <h2 className="mb-3 text-xl font-semibold tracking-tight">{ar ? "ستريك العادات" : "Habit streaks"}</h2>
-      <div className="flex snap-x gap-3 overflow-x-auto pb-2">
-        {cards.map(({ task, count }) => {
-          const completed = new Set(state.logs.filter(log => log.taskId === task.id &&
-            log.status === "completed" && task.slots.some(slot => slot.id === log.slotId)).map(log => log.date));
-          const due = isTaskDue(task.frequency, today);
-          const secured = due && completed.has(dateKey(today));
-          let message = ar ? "يوم راحة" : "Rest day";
-          if (secured) message = ar ? "حافظت على الستريك النهارده" : "Streak secured today";
-          else if (due) message = count
-            ? (ar ? "كمّل موعد واحد عشان تحافظ عليه" : "Complete one slot to keep it going")
-            : (ar ? "كمّل موعد واحد وابدأ الستريك" : "Complete one slot to start");
-          return (
-            <article key={task.id} className="w-72 max-w-full shrink-0 snap-start rounded-2xl border border-orange-400/20 bg-surface bg-linear-to-bl from-orange-400/10 to-transparent p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="truncate font-semibold" title={task.title}>{task.title}</h3>
-                <StreakBadge count={count} ar={ar} />
-              </div>
-              <div className="my-4 flex justify-between">
-                {dates.map((date, index) => {
-                  const key = dateKey(date);
-                  const scheduled = isTaskDue(task.frequency, date);
-                  const done = scheduled && completed.has(key);
-                  const status = !scheduled ? (ar ? "راحة" : "Rest") : done ? (ar ? "تم" : "Done") : (ar ? "غير مكتمل" : "Incomplete");
-                  return (
-                    <span key={key} title={`${key} · ${status}`} className="grid justify-items-center gap-1.5 text-xs text-subtle">
-                      <span className="sr-only">{key} {status}</span>
-                      <span aria-hidden="true">{weekday.format(date)}</span>
-                      <span aria-hidden="true" className={`grid size-6 place-items-center rounded-full ${index === 6 ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-surface" : ""} ${done ? "bg-orange-400 text-zinc-950" : "bg-ink/5"}`}>
-                        {done ? <Flame className="size-4 fill-current" /> : scheduled ? date.getDate() : "–"}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-              <p className={secured ? "text-xs font-medium text-accent-ink" : "text-xs text-secondary"}>{message}</p>
-            </article>
-          );
-        })}
-      </div>
-    </section>
+    <ul aria-label={ar ? "ستريك العادات" : "Habit streaks"} className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {habits.map(({ task, count }) => {
+        const due = isTaskDue(task.frequency, today);
+        const secured = due && state.logs.some(log => log.taskId === task.id &&
+          log.date === dateKey(today) && log.status === "completed" && task.slots.some(slot => slot.id === log.slotId));
+        const status = !due ? (ar ? "يوم راحة" : "Rest day")
+          : secured ? (ar ? "تم الإنجاز اليوم" : "Streak secured today")
+          : (ar ? "كمّل موعد واحد النهارده" : "Complete one slot today");
+        return (
+          <li key={task.id} title={status} className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="relative shrink-0">
+              <Flame className={count ? "size-6 fill-orange-500 text-orange-400" : "size-6 text-subtle"} />
+              {secured && <Check className="absolute -end-1 -bottom-0.5 size-3.5 rounded-full bg-lime-300 p-0.5 text-zinc-950" strokeWidth={4} />}
+            </span>
+            <span className="text-lg font-bold tabular-nums text-streak-ink">{count}</span>
+            <span className="sr-only">{ar ? "يوم" : "days"} · {status}</span>
+            <span dir="auto" className="break-words text-sm font-medium text-secondary">{task.title}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
