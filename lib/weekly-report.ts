@@ -1,4 +1,5 @@
 import { eachDayOfInterval } from "date-fns";
+import { plainDescription } from "@/lib/description-format";
 import type { CompletionLog, RoutinePage, TaskStatus } from "@/lib/types";
 import { dateKey, isTaskDue, pageTasks } from "@/lib/week";
 
@@ -37,6 +38,9 @@ export function buildWeeklyReport(pages: RoutinePage[], logs: CompletionLog[], s
 
   const total = summary.completed + summary.missed + summary.pending;
   const completionRate = total ? Math.round(10_000 * summary.completed / total) / 100 : 0;
-  const notes = pages.flatMap((page) => page.description?.trim() ? [{ name: page.name, text: page.description.trim() }] : []);
+  const notes = pages.flatMap((page) => {
+    const text = plainDescription(page.description ?? "").trim();
+    return text ? [{ name: page.name, text }] : [];
+  });
   return { days, summary, total, completionRate, notes };
 }

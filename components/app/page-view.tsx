@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useRoutine } from "@/components/app/app-provider";
 import { WeekTracker } from "@/components/app/week-tracker";
+import { DescriptionEditor } from "@/components/app/description-editor";
 import type { Frequency, RoutineBlock, RoutinePage } from "@/lib/types";
 import { dateKey, formatWeekLabel, getWeekRange, pageTasks } from "@/lib/week";
 import { getWeeklyGoalTarget, maxWeeklyGoal } from "@/lib/gamification";
@@ -168,14 +169,14 @@ function TaskModal({ page, block, onClose }: { page: RoutinePage; block?: Routin
 }
 
 export function PageView({ page }: { page: RoutinePage }) {
-  const { updatePage, updateBlock, deleteBlock, addBlock, reorderBlocks } = useRoutine(); const [taskOpen, setTaskOpen] = useState(false); const [taskToEdit, setTaskToEdit] = useState<RoutineBlock>(); const [editing, setEditing] = useState(false); const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const { state, updatePage, updateBlock, deleteBlock, addBlock, reorderBlocks } = useRoutine(); const [taskOpen, setTaskOpen] = useState(false); const [taskToEdit, setTaskToEdit] = useState<RoutineBlock>(); const [editing, setEditing] = useState(false); const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const contentBlocks = page.blocks.filter((block) => block.type !== "task");
   const taskBlocks = page.blocks.filter((block) => block.type === "task" && block.config.task);
   const tasks = pageTasks(page.blocks); const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) reorderBlocks(page.id, String(active.id), String(over.id)); };
   const addText = (type: "text" | "section" | "divider" | "spacer") => { const created = new Date().toISOString(); addBlock(page.id, { id: uid("block"), pageId: page.id, type, position: page.blocks.length, config: type === "section" ? { text: "New section" } : type === "text" ? { text: "Write a note…" } : {}, createdAt: created, updatedAt: created }); };
   return <div className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12">
     <header className="mb-9"><div className="mb-4 flex items-start gap-3"><div className="min-w-0 flex-1">{editing ? <input autoFocus className="w-full bg-transparent text-4xl font-semibold tracking-[-.035em] text-foreground outline-none sm:text-5xl" value={page.name} onChange={(e) => updatePage(page.id, { name: e.target.value })} onBlur={() => setEditing(false)} /> : <h1 className="text-4xl font-semibold tracking-[-.035em] text-foreground sm:text-5xl">{page.name}</h1>}<div className="mt-3 text-sm text-subtle">{formatWeekLabel(new Date())}</div></div><Button variant="ghost" size="icon" onClick={() => setEditing(true)} aria-label="Rename page"><Pencil className="size-4" /></Button><Button variant="ghost" size="icon" aria-label="More options"><MoreHorizontal className="size-5" /></Button></div>
-      <textarea value={page.description ?? ""} onChange={(event) => updatePage(page.id, { description: event.target.value })} placeholder="Add a description…" className="min-h-16 w-full resize-none bg-transparent text-[15px] leading-7 text-subtle outline-none placeholder:text-quiet" />
+      <DescriptionEditor key={page.id} value={page.description ?? ""} onChange={(description) => updatePage(page.id, { description })} ar={state.settings.locale === "ar"} />
     </header>
     <div className="space-y-2">
       <DndContext sensors={sensors} onDragEnd={dragEnd}>
