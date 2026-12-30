@@ -72,7 +72,7 @@ export function HabitProgressCard({ task, logs, locale, asOf, current, weekStart
   const goalReached = goal !== null && goal.completedDays >= goal.target;
 
   return (
-    <article className="rounded-2xl border border-ink/10 bg-surface p-4">
+    <article className="habit-progress rounded-2xl border border-ink/10 bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="wrap-break-word font-semibold text-foreground">{task.title}</h3>

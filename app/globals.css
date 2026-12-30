@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0a0a0b;
-  --foreground: #f4f4f5;
-  --surface: #0d0d0e;
-  --raised: #18181b;
-  --hover-surface: #27272a;
-  --cover-surface: #191b1f;
+  --background: #1b1d1c;
+  --foreground: #f5f7f4;
+  --surface: #212522;
+  --raised: #292e2b;
+  --hover-surface: #343b36;
+  --cover-surface: #202622;
   --cover-halo: #526141;
   --cover-mid: #222e28;
   --ink: #fff;
-  --secondary: #d4d4d8;
-  --muted: #a1a1aa;
-  --subtle: #81818c;
-  --quiet: #71717a;
-  --control-border: #52525b;
+  --secondary: #dce4dd;
+  --muted: #bcc9bf;
+  --subtle: #a9b5ac;
+  --quiet: #98a59b;
+  --control-border: #79877d;
   --accent-ink: #bef264;
   --positive-ink: #d9f99d;
   --danger-ink: #fca5a5;
@@ -69,6 +69,10 @@
 }
 
 * { box-sizing: border-box; }
+:root:not([data-theme="light"]) .habit-progress {
+  background: linear-gradient(110deg, #24312c, #324438);
+  border-color: #536459;
+}
 html { background: var(--background); }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: "Geist", "Geist Fallback", Arial, sans-serif; }
 button, input, textarea, select { font: inherit; }

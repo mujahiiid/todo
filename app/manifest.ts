@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Calm, flexible routines that fit your life.",
     start_url: "/app",
     display: "standalone",
-    background_color: "#0a0a0b",
+    background_color: "#1b1d1c",
     theme_color: "#2e573a",
     orientation: "portrait",
     icons: [
