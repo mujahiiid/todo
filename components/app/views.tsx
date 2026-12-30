@@ -13,6 +13,8 @@ import { useRoutine } from "@/components/app/app-provider";
 import { createClient } from "@/lib/supabase/client";
 import { dictionary } from "@/lib/i18n";
 import { getHabitProgress } from "@/lib/gamification";
+import { CompletionChart } from "./completion-chart";
+import { buildWeeklyReport } from "@/lib/weekly-report";
 import { currentTaskStreak, dateKey, formatWeekLabel, isTaskDue, pageTasks, weekDays } from "@/lib/week";
 
 function vapidKey(value: string) {
@@ -97,11 +99,32 @@ export function TodayView() {
 }
 
 export function StatisticsView() {
-  const { state } = useRoutine(); const t = dictionary(state.settings.locale); const dates = weekDays(new Date(), state.settings.weekStartsOn).map(dateKey); const logs = state.logs.filter((log) => dates.includes(log.date)); const completed = logs.filter((log) => log.status === "completed").length; const missed = logs.filter((log) => log.status === "missed").length; const tasks = state.pages.flatMap((page) => pageTasks(page.blocks)); const progress = tasks.map((task) => ({ task, stats: getHabitProgress(task, state.logs), streak: currentTaskStreak(task, state.logs) })); const allSlots = tasks.reduce((sum, task) => sum + weekDays(new Date(), state.settings.weekStartsOn).filter((d) => isTaskDue(task.frequency, d)).length * task.slots.length, 0); const rate = allSlots ? Math.round((completed / allSlots) * 100) : 0;
+  const { state } = useRoutine();
+  const t = dictionary(state.settings.locale);
+  const ar = state.settings.locale === "ar";
+  const dates = weekDays(new Date(), state.settings.weekStartsOn);
+  const report = buildWeeklyReport(state.pages, state.logs, dates[0], dates[6]);
+  const metrics = [
+    { label: ar ? "إنجاز الأسبوع" : "Weekly completion", value: Math.round(report.completionRate) + "%", Icon: TrendingUp, color: "text-accent-ink" },
+    { label: t.complete, value: report.summary.completed, Icon: Check, color: "text-emerald-500" },
+    { label: t.missed, value: report.summary.missed, Icon: X, color: "text-danger-ink" },
+  ];
+  const progress = state.pages.flatMap((page) => pageTasks(page.blocks)).map((task) => ({
+    task, stats: getHabitProgress(task, state.logs), streak: currentTaskStreak(task, state.logs),
+  }));
   const badgeLabels: Record<string, string> = { "first-day": t.badgeFirstDay, "seven-day-streak": t.badgeSevenDay, "thirty-day-streak": t.badgeThirtyDay, "fifty-days": t.badgeFiftyDays };
   return <main className="mx-auto w-full max-w-[820px] px-5 pb-24 pt-20 sm:px-8 lg:pt-12"><h1 className="text-4xl font-semibold tracking-tight text-foreground">{t.statistics}</h1><p className="mt-3 text-subtle">{formatWeekLabel(new Date(), state.settings.weekStartsOn)}</p>
-    <div className="mt-12 grid gap-3 sm:grid-cols-3"><div className="metric"><TrendingUp className="size-5 text-accent-ink" /><div className="mt-8 text-5xl font-semibold tracking-[-.06em] text-foreground">{rate}%</div><div className="mt-2 text-sm text-subtle">Weekly completion</div></div><div className="metric"><Check className="size-5 text-accent-ink" /><div className="mt-5 text-3xl font-semibold text-foreground">{completed}</div><div className="text-sm text-subtle">{t.complete}</div></div><div className="metric"><X className="size-5 text-danger-ink" /><div className="mt-5 text-3xl font-semibold text-foreground">{missed}</div><div className="text-sm text-subtle">{t.missed}</div></div></div>
-    <section className="mt-12"><div className="mb-5"><h2 className="text-xl font-semibold text-foreground">{t.habitProgress}</h2><p className="mt-1 text-sm text-subtle">{t.xpRule}</p></div>{progress.length ? <div className="grid gap-3 md:grid-cols-2">{progress.map(({ task, stats, streak }) => <article key={task.id} className="metric min-h-0"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><h3 className="truncate text-base font-semibold text-foreground">{task.title}</h3><p className="mt-1 text-sm text-subtle">{t.level} {stats.level} · {stats.totalXp} XP</p></div><span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink/[.08] px-2.5 py-1 text-xs text-secondary"><Flame className="size-3.5 text-streak-ink" />{streak}d</span></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-ink/[.07]"><div className="h-full rounded-full bg-lime-300 transition-all" style={{ width: `${(stats.xpIntoLevel / stats.xpPerLevel) * 100}%` }} /></div><div className="mt-2 flex justify-between text-xs text-subtle"><span>{stats.xpIntoLevel}/{stats.xpPerLevel} XP</span><span>{stats.xpPerLevel - stats.xpIntoLevel} {t.xpToNextLevel}</span></div><div className="mt-4 text-xs text-subtle">{stats.completedDays} {t.completedDays}</div><div className="mt-4"><div className="mb-2 text-xs font-medium text-subtle">{t.badges}</div><div className="flex flex-wrap gap-2">{stats.badges.map((badge) => <span key={badge.id} title={badge.earned ? t.badgeUnlocked : t.badgeLocked} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs ${badge.earned ? "border-lime-300/20 bg-lime-300/[.08] text-positive-ink" : "border-ink/[.06] text-quiet"}`}><Award className="size-3.5" />{badgeLabels[badge.id]}</span>)}</div></div></article>)}</div> : <p className="rounded-2xl border border-dashed border-ink/10 p-8 text-sm text-subtle">{t.noHabitsYet}</p>}</section>
+    <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-3">
+      {metrics.map(({ label, value, Icon, color }) => (
+        <div key={label} className="rounded-2xl border border-ink/10 bg-surface p-3 sm:p-5">
+          <span className={color}><Icon className="size-8 rounded-xl bg-current/10 p-1.5" /></span>
+          <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums sm:text-4xl">{value}</div>
+          <div className="mt-1 text-xs text-subtle sm:text-sm">{label}</div>
+        </div>
+      ))}
+    </div>
+    <CompletionChart days={report.days} ar={ar} />
+    <section className="mt-12"><div className="mb-5"><h2 className="text-xl font-semibold text-foreground">{t.habitProgress}</h2><p className="mt-1 text-sm text-subtle">{t.xpRule}</p></div>{progress.length ? <div className="grid gap-3 md:grid-cols-2">{progress.map(({ task, stats, streak }) => <article key={task.id} className="habit-progress rounded-2xl border border-ink/10 bg-surface p-5"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><h3 className="truncate text-base font-semibold text-foreground">{task.title}</h3><p className="mt-1 text-sm text-subtle">{t.level} {stats.level} · {stats.totalXp} XP</p></div><span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink/[.08] px-2.5 py-1 text-xs text-secondary"><Flame className="size-3.5 text-streak-ink" />{streak}d</span></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-ink/[.07]"><div className="xp-fill h-full rounded-full bg-lime-300 transition-[width]" style={{ width: `${(stats.xpIntoLevel / stats.xpPerLevel) * 100}%` }} /></div><div className="mt-2 flex justify-between text-xs text-subtle"><span>{stats.xpIntoLevel}/{stats.xpPerLevel} XP</span><span>{stats.xpPerLevel - stats.xpIntoLevel} {t.xpToNextLevel}</span></div><div className="mt-4 text-xs text-subtle">{stats.completedDays} {t.completedDays}</div><div className="mt-4"><div className="mb-2 text-xs font-medium text-subtle">{t.badges}</div><div className="flex flex-wrap gap-2">{stats.badges.map((badge) => <span key={badge.id} title={badge.earned ? t.badgeUnlocked : t.badgeLocked} className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs ${badge.earned ? "border-lime-300/20 bg-lime-300/[.08] text-positive-ink" : "border-ink/[.06] text-quiet"}`}><Award className="size-3.5" />{badgeLabels[badge.id]}</span>)}</div></div></article>)}</div> : <p className="rounded-2xl border border-dashed border-ink/10 p-8 text-sm text-subtle">{t.noHabitsYet}</p>}</section>
   </main>;
 }
 

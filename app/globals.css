@@ -96,5 +96,13 @@ button { cursor: pointer; }
 .settings-list select, .settings-list input:not([type="checkbox"]) { max-width: 55%; border: 0; background: transparent; color: var(--subtle); text-align: end; outline: none; }
 .settings-list option { background: var(--surface); }
 
+@media (prefers-reduced-motion: no-preference) {
+  .completion-line { animation: reveal-line .8s ease-out; }
+  .xp-fill { transform-origin: left; animation: fill-progress .65s ease-out; }
+  [dir="rtl"] .xp-fill { transform-origin: right; }
+}
+@keyframes reveal-line { from { clip-path: inset(-5% 100% -5% 0); } to { clip-path: inset(-5% 0); } }
+@keyframes fill-progress { from { transform: scaleX(0); } }
+
 @media (max-width: 390px) { .metric { min-height: 150px; padding: 1.15rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
