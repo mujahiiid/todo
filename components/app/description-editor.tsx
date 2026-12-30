@@ -83,11 +83,13 @@ export function DescriptionEditor({ value, onChange, ar }: {
     <div>
       <div role="group" aria-label={ar ? "تنسيق الوصف" : "Description formatting"} className="mb-1 flex gap-1">
         <Button type="button" variant="ghost" size="sm" aria-label={ar ? "خط عريض" : "Bold"}
+          title="Ctrl+B" aria-keyshortcuts="Control+B"
           aria-pressed={active?.bold} className="aria-pressed:bg-ink/10 aria-pressed:text-foreground"
           onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}>
           <Bold className="size-4" />
         </Button>
         <Button type="button" variant="ghost" size="sm" aria-label={ar ? "عنوان رئيسي" : "Heading 1"}
+          title="Ctrl+1 / Ctrl+Alt+1" aria-keyshortcuts="Control+1 Control+Alt+1"
           aria-pressed={active?.heading} className="aria-pressed:bg-ink/10 aria-pressed:text-foreground"
           onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}>
           <Heading1 className="size-4" />
@@ -99,7 +101,17 @@ export function DescriptionEditor({ value, onChange, ar }: {
             {ar ? "أضف وصفًا…" : "Add a description…"}
           </span>
         )}
-        <EditorContent editor={editor} />
+        <EditorContent editor={editor} onKeyDownCapture={(event) => {
+          if (!editor || !event.ctrlKey || event.shiftKey || event.metaKey || event.nativeEvent.isComposing) return;
+          const bold = !event.altKey && (event.code === "KeyB" || event.key.toLowerCase() === "b");
+          const heading = event.code === "Digit1" || event.code === "Numpad1" || event.key === "1";
+          if (!bold && !heading) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (event.repeat) return;
+          if (bold) editor.commands.toggleBold();
+          else editor.commands.toggleHeading({ level: 1 });
+        }} />
       </div>
     </div>
   );
